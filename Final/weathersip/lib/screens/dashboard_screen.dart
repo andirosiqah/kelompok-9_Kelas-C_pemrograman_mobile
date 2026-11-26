@@ -1,5 +1,4 @@
 import 'goal_screen.dart';
-import 'history_screen.dart';
 import 'package:provider/provider.dart';
 import '../providers/water_provider.dart';
 
@@ -164,26 +163,7 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                     ],
                   ),
 
-                  IconButton(
-  tooltip: 'Water History',
-  onPressed: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const HistoryScreen(),
-      ),
-    );
-  },
-  icon: const Icon(
-    Icons.history,
-    color: AppColors.primary,
-    size: 30,
-  ),
-  style: IconButton.styleFrom(
-    backgroundColor: AppColors.white,
-    padding: const EdgeInsets.all(12),
-  ),
-),
+                 
                 ],
               ),
 
