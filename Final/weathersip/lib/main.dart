@@ -7,6 +7,7 @@ import 'providers/water_provider.dart';
 import 'screens/auth_gate.dart';
 import 'theme/app_theme.dart';
 import 'providers/weather_provider.dart';
+import 'services/notification_service.dart';  
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +15,8 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  await NotificationService.instance.init();
 
   runApp(
     MultiProvider(
@@ -32,6 +35,7 @@ class WeatherSipApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      scaffoldMessengerKey: NotificationService.messengerKey, 
       title: 'WeatherSip',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
