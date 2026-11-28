@@ -1,10 +1,11 @@
+import '../widgets/animated_water_glass.dart';
 import 'goal_screen.dart';
-import 'history_screen.dart';
 import 'package:provider/provider.dart';
 import '../providers/water_provider.dart';
 
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../widgets/hydration_tip_card.dart';
 import '../widgets/weather_card.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -15,16 +16,40 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  static const int _maxWaterAmount = 2000;
+  bool _showWaterFeedback = false;
+  String _waterFeedbackText = '';
+  int _waterFeedbackId = 0;
+
+  void _showWaterAddedFeedback(int amount) {
+    final feedbackId = ++_waterFeedbackId;
+
+    setState(() {
+      _waterFeedbackText = '+$amount ml';
+      _showWaterFeedback = true;
+    });
+
+    Future.delayed(const Duration(milliseconds: 1000), () {
+      if (!mounted || feedbackId != _waterFeedbackId) return;
+
+      setState(() {
+      _showWaterFeedback = false;
+      });
+    });
+  }
 
   void _addWater(int amount) {
+    if (amount <= 0 || amount > _maxWaterAmount) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Water amount must be between 1 and 2000 ml.'),
+          ),
+      );
+      return;
+    }
   context.read<WaterProvider>().addWater(amount);
 
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text('$amount ml berhasil ditambahkan!'),
-      duration: const Duration(seconds: 1),
-    ),
-  );
+  _showWaterAddedFeedback(amount);
 }
 
 Future<void> _showCustomAmountDialog(BuildContext context) async {
@@ -55,10 +80,10 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
             onPressed: () {
               final value = int.tryParse(controller.text);
 
-              if (value == null || value <= 0) {
+              if (value == null || value <= 0 || value > _maxWaterAmount) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   const SnackBar(
-                    content: Text('Please enter a valid amount.'),
+                    content: Text('Please enter an amount between 1 and 2000 ml.'),
                   ),
                 );
                 return;
@@ -78,11 +103,7 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
   if (amount != null && context.mounted) {
     context.read<WaterProvider>().addWater(amount);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$amount ml added successfully!'),
-      ),
-    );
+    _showWaterAddedFeedback(amount);
   }
 }
 
@@ -164,32 +185,14 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                     ],
                   ),
 
-                  IconButton(
-  tooltip: 'Water History',
-  onPressed: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const HistoryScreen(),
-      ),
-    );
-  },
-  icon: const Icon(
-    Icons.history,
-    color: AppColors.primary,
-    size: 30,
-  ),
-  style: IconButton.styleFrom(
-    backgroundColor: AppColors.white,
-    padding: const EdgeInsets.all(12),
-  ),
-),
+                 
                 ],
               ),
 
               const SizedBox(height: 28),
 
-              // DAILY PROGRESS CARD
+
+              // COMBINED WATER INTAKE CARD
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(22),
@@ -200,16 +203,29 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Daily Water Intake',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 15,
-                      ),
+                    // HEADER
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Daily Water Intake',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Icon(
+                          Icons.water_drop_outlined,
+                          color: Colors.white.withValues(alpha: 0.8),
+                          size: 24,
+                        ),
+                      ],
                     ),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 18),
 
+                    // CONSUMPTION TOTAL
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -217,7 +233,7 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                           '$consumedMl',
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 34,
+                            fontSize: 36,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -235,170 +251,189 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 7),
                           child: Text(
-                            '/ $dailyGoalMl ml',
+                            'Goal: $dailyGoalMl ml',
                             style: const TextStyle(
                               color: Colors.white70,
-                              fontSize: 14,
+                              fontSize: 13,
                             ),
                           ),
                         ),
                       ],
                     ),
 
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 14),
 
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 11,
-                        backgroundColor: Colors.white30,
-                        valueColor:
-                            const AlwaysStoppedAnimation<Color>(
-                          Colors.white,
-                        ),
+                    // ANIMATED WATER GLASS
+                    Center(
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          AnimatedWaterGlass(
+                            progress: progress,
+                            ),
+
+                            if (_showWaterFeedback)
+                            Positioned(
+                              top: -28,
+                              child: TweenAnimationBuilder<double>(
+                                key: ValueKey(_waterFeedbackId),
+                                tween: Tween<double>(
+                                  begin: 20,
+                                  end: -35,
+                                ),
+                                duration: const Duration(milliseconds: 1000),
+                                curve: Curves.easeOut,
+                                builder: (context, value, child) {
+                                  return Transform.translate(
+                                    offset: Offset(0, value),
+                                    child: AnimatedOpacity(
+                                      opacity: _showWaterFeedback ? 1 : 0,
+                                      duration: const Duration(milliseconds: 700),
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                  child: Text(
+                                  _waterFeedbackText,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
+                    
 
+                    // PROGRESS INFORMATION
                     Row(
-                      mainAxisAlignment:
-                          MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           '${(progress * 100).toStringAsFixed(1)}% completed',
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 13,
+                            fontSize: 12,
                           ),
                         ),
                         Text(
                           '$remaining ml to go',
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 13,
+                            fontSize: 12,
                           ),
                         ),
                       ],
                     ),
-                    TextButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const GoalScreen(),
-                          ),
-                        );
-                      },
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.zero,
+
+                    // EDIT GOAL
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const GoalScreen(),
+                            ),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          padding: EdgeInsets.zero,
+                        ),
+                        icon: const Icon(Icons.edit, size: 16),
+                        label: const Text(
+                          'Edit Goal',
+                          style: TextStyle(fontSize: 12),
+                        ),
                       ),
-                      icon: const Icon(Icons.edit, size: 18),
-                      label: const Text('Edit Daily Goal'),
                     ),
-                  ],
-                ),
-              ),
+
+                    const Divider(color: Colors.white38),
+
+                    const SizedBox(height: 12),
+
+                    // ADD WATER SECTION
+                    const Text(
+                      'Add Your Water Intake',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+
+                    const SizedBox(height: 5),
+
+                    const Text(
+                      'How much water did you drink?',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // PRESET BUTTONS
+                    Row(
+                      children: [
+                        _waterButton(150),
+                        const SizedBox(width: 10),
+                        _waterButton(250),
+                        const SizedBox(width: 10),
+                        _waterButton(500),
+                      ],
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // CUSTOM AMOUNT BUTTON
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          _showCustomAmountDialog(context);
+                        },
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Custom Amount'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          backgroundColor: Colors.white,
+                          side: BorderSide.none,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 13,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+
+            ],
+          ),
+        ),
 
               const SizedBox(height: 28),
 
-              // ADD WATER SECTION
-              const Text(
-                'Add Your Water Intake',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.darkText,
-                ),
-              ),
-
-              const SizedBox(height: 6),
-
-              const Text(
-                'How much water did you drink?',
-                style: TextStyle(
-                  color: AppColors.grey,
-                  fontSize: 13,
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              Row(
-                children: [
-                  _waterButton(150),
-                  const SizedBox(width: 10),
-                  _waterButton(250),
-                  const SizedBox(width: 10),
-                  _waterButton(500),
-                ],
-              ),
-              
-const SizedBox(height: 12),
-
-SizedBox(
-  width: double.infinity,
-  child: OutlinedButton.icon(
-    onPressed: () {
-      _showCustomAmountDialog(context);
-    },
-    icon: const Icon(Icons.edit),
-    label: const Text('Enter Custom Amount'),
-    style: OutlinedButton.styleFrom(
-      foregroundColor: AppColors.primary,
-      side: const BorderSide(
-        color: AppColors.primary,
-      ),
-      padding: const EdgeInsets.symmetric(
-        vertical: 14,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-      ),
-    ),
-  ),
-),
-
-              const SizedBox(height: 28),
 
               // WEATHER INFORMATION PLACEHOLDER
               const WeatherCard(),
               
               const SizedBox(height: 20),
 
-              // MOTIVATION CARD
-              Container(
+              // HYDRATION TIP (dinamis, berganti harian)
+              const SizedBox(
                 width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD8F1EC),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '💧 Hydration Tip',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: AppColors.darkText,
-                      ),
-                    ),
-                    SizedBox(height: 8),
-                    Text(
-                      'Keep drinking water regularly throughout '
-                      'the day to help maintain your hydration.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.darkText,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ),
+                child: HydrationTipCard(),
               ),
             ],
           ),
@@ -413,21 +448,21 @@ SizedBox(
       child: ElevatedButton(
         onPressed: () => _addWater(amount),
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.white,
+          backgroundColor: Colors.white,
           foregroundColor: AppColors.primary,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(
-              color: Color(0xFFD5EAF0),
-            ),
           ),
         ),
         child: Column(
           children: [
-            const Icon(Icons.water_drop, size: 23),
-            const SizedBox(height: 7),
+            const Icon(
+              Icons.water_drop_rounded, 
+              size: 25,
+            ),
+            const SizedBox(height: 8),
             Text(
               '$amount ml',
               style: const TextStyle(

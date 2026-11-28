@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
 import 'login_screen.dart';
-import 'dashboard_screen.dart';
+import 'main_navigation_screen.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -29,7 +29,7 @@ class AuthGate extends StatelessWidget {
         }
 
         // Jika sudah login
-        return const DashboardScreen();
+        return const MainNavigationScreen();
       },
     );
   }
