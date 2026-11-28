@@ -5,6 +5,7 @@ import '../providers/water_provider.dart';
 
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../widgets/hydration_tip_card.dart';
 import '../widgets/weather_card.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -429,59 +430,10 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
               
               const SizedBox(height: 20),
 
-              // MOTIVATION CARD
-              Container(
+              // HYDRATION TIP (dinamis, berganti harian)
+              const SizedBox(
                 width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD8F1EC),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child:const Icon(
-                        Icons.lightbulb_outline_rounded,
-                        color: AppColors.primary,
-                        size: 25,
-                      ),
-                    ),
-
-                    const SizedBox(width: 14),
-
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '💧 Hydration Tip',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: AppColors.darkText,
-                            ),
-                          ),
-                          SizedBox(height: 8),
-                          Text(
-                            'Keep drinking water regularly throughout '
-                            'the day to help maintain your hydration.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.darkText,
-                              height: 1.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                child: HydrationTipCard(),
               ),
             ],
           ),
