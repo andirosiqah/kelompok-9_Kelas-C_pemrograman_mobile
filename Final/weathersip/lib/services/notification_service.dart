@@ -3,6 +3,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
 /// Handler background (Android/iOS): HARUS top-level function.
 @pragma('vm:entry-point')
@@ -49,7 +51,12 @@ class NotificationService {
       await _fcm.requestPermission(alert: true, badge: true, sound: true);
 
       // 2. Notifikasi lokal (hanya Android/iOS)
-      if (!kIsWeb) {
+            if (!kIsWeb) {
+        // Zona waktu untuk notifikasi terjadwal. Jadwal dihitung dari jam
+        // lokal perangkat lalu dikonversi ke UTC (Indonesia tanpa DST).
+        tzdata.initializeTimeZones();
+        tz.setLocalLocation(tz.UTC);
+
         await _local.initialize(
           settings: const InitializationSettings(
             android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -108,5 +115,80 @@ class NotificationService {
         ),
       ),
     );
+  }
+  
+  // ---------------------------------------------------------------------
+  // Pengingat minum terjadwal (notifikasi lokal, tidak butuh server)
+  // ---------------------------------------------------------------------
+  static const int _reminderBaseId = 1000;
+  static const int _maxReminderSlots = 48;
+
+  static const List<(String, String)> _reminderMessages = [
+    ('Waktunya minum 💧', 'Segelas air sekarang bikin tubuhmu tetap segar.'),
+    ('Yuk, minum dulu', 'Jangan tunggu haus, cairan tubuhmu perlu diisi.'),
+    ('Hidrasi check!', 'Sudah minum berapa gelas hari ini?'),
+    ('Tetap terhidrasi', 'Minum air sekarang, fokusmu akan lebih terjaga.'),
+  ];
+
+  /// Membatalkan semua pengingat minum terjadwal.
+  Future<void> cancelReminders() async {
+    if (kIsWeb || !_isMobile) return;
+    for (var i = 0; i < _maxReminderSlots; i++) {
+      await _local.cancel(id: _reminderBaseId + i);
+    }
+  }
+
+  /// Menjadwalkan pengingat harian dari [start] sampai [end] setiap
+  /// [intervalHours] jam. Jadwal lama dibatalkan dulu.
+  ///
+  /// Mengembalikan jumlah pengingat yang dijadwalkan, atau -1 jika platform
+  /// tidak mendukung (web/desktop).
+  Future<int> scheduleDailyReminders({
+    required TimeOfDay start,
+    required TimeOfDay end,
+    required int intervalMinutes,
+  }) async {
+    if (kIsWeb || !_isMobile) return -1;
+
+    await cancelReminders();
+
+    await _local
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.requestNotificationsPermission();
+
+    final startMin = start.hour * 60 + start.minute;
+    final endMin = end.hour * 60 + end.minute;
+    if (endMin < startMin || intervalMinutes < 30) return 0;
+
+    final now = DateTime.now();
+    var count = 0;
+    for (var m = startMin;
+        m <= endMin && count < _maxReminderSlots;
+        m += intervalMinutes) {
+      var when = DateTime(now.year, now.month, now.day, m ~/ 60, m % 60);
+      if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+
+      final msg = _reminderMessages[count % _reminderMessages.length];
+      await _local.zonedSchedule(
+        id: _reminderBaseId + count,
+        title: msg.$1,
+        body: msg.$2,
+        scheduledDate: tz.TZDateTime.from(when, tz.UTC),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channel.id,
+            _channel.name,
+            channelDescription: _channel.description,
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+      count++;
+    }
+    return count;
   }
 }

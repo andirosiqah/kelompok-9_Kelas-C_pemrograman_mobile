@@ -1,6 +1,8 @@
 
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../services/notification_service.dart';
+import '../services/reminder_settings_store.dart';
 
 class ReminderSettingsScreen extends StatefulWidget {
   const ReminderSettingsScreen({super.key});
@@ -24,8 +26,100 @@ class _ReminderSettingsScreenState
     minute: 0,
   );
 
-  int _interval = 2;
+  int _interval = 120; // dalam menit
 
+  static const List<int> _presetIntervals = [30, 60, 90, 120, 180, 240];
+  
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final s = await ReminderSettings.load();
+    if (!mounted) return;
+    setState(() {
+      _reminderEnabled = s.enabled;
+      _startTime = s.start;
+      _endTime = s.end;
+      _interval = s.intervalMinutes;
+    });
+  }
+
+  /// Simpan pengaturan lalu jadwalkan ulang (atau batalkan) pengingat.
+  Future<void> _applySettings() async {
+    await ReminderSettings(
+      enabled: _reminderEnabled,
+      start: _startTime,
+      end: _endTime,
+      intervalMinutes: _interval,
+    ).save();
+
+    final notif = NotificationService.instance;
+    if (!_reminderEnabled) {
+      await notif.cancelReminders();
+      return;
+    }
+
+    final count = await notif.scheduleDailyReminders(
+      start: _startTime,
+      end: _endTime,
+      intervalMinutes: _interval,
+    );
+    if (!mounted) return;
+
+        final String message = count < 0
+        ? 'Pengingat terjadwal hanya berjalan di Android/iOS.'
+        : count == 0
+            ? 'Jam selesai harus setelah jam mulai.'
+            : '$count pengingat dijadwalkan setiap hari.';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+    String _intervalLabel(int minutes) {
+    if (minutes < 60) return 'Every $minutes minutes';
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (m == 0) return 'Every $h hour${h > 1 ? 's' : ''}';
+    return 'Every $h hr $m min';
+  }
+
+  Future<void> _pickCustomInterval() async {
+    final controller = TextEditingController(text: '$_interval');
+    final result = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Custom interval'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          autofocus: true,
+          decoration: const InputDecoration(
+            suffixText: 'minutes',
+            helperText: 'Between 30 and 720 minutes',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              final v = int.tryParse(controller.text.trim());
+              if (v != null && v >= 30 && v <= 720) Navigator.pop(ctx, v);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() => _interval = result);
+    await _applySettings();
+  }
   Future<void> _selectTime(bool isStartTime) async {
     final selectedTime = await showTimePicker(
       context: context,
@@ -40,6 +134,7 @@ class _ReminderSettingsScreenState
           _endTime = selectedTime;
         }
       });
+      await _applySettings();
     }
   }
 
@@ -105,6 +200,7 @@ class _ReminderSettingsScreenState
                       setState(() {
                         _reminderEnabled = value;
                       });
+                      _applySettings();
                     },
                   ),
                 ],
@@ -175,22 +271,30 @@ class _ReminderSettingsScreenState
                 borderRadius: BorderRadius.circular(14),
               ),
               child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
+                                child: DropdownButton<int>(
                   value: _interval,
                   isExpanded: true,
-                  items: [1, 2, 3, 4].map((hour) {
-                    return DropdownMenuItem<int>(
-                      value: hour,
-                      child: Text('Every $hour hour${hour > 1 ? 's' : ''}'),
-                    );
-                  }).toList(),
+                  items: [
+                    for (final m in ({..._presetIntervals, _interval}.toList()
+                      ..sort()))
+                      DropdownMenuItem<int>(
+                        value: m,
+                        child: Text(_intervalLabel(m)),
+                      ),
+                    const DropdownMenuItem<int>(
+                      value: -1,
+                      child: Text('Custom...'),
+                    ),
+                  ],
                   onChanged: _reminderEnabled
                       ? (value) {
-                          if (value != null) {
-                            setState(() {
-                              _interval = value;
-                            });
+                          if (value == null) return;
+                          if (value == -1) {
+                            _pickCustomInterval();
+                            return;
                           }
+                          setState(() => _interval = value);
+                          _applySettings();
                         }
                       : null,
                 ),
