@@ -3,31 +3,37 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class WaterFirestoreService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  // Menambahkan catatan minum
-  Future<void> addWaterIntake({
-    required String uid,
-    required int amountMl,
-  }) async {
-    await _db
-        .collection('users')
-        .doc(uid)
-        .collection('waterLogs')
-        .add({
-      'amountMl': amountMl,
-      'timestamp': FieldValue.serverTimestamp(),
-    });
-  }
-
-  // Mengambil riwayat minum
-  Stream<QuerySnapshot<Map<String, dynamic>>> getWaterLogs(
+  CollectionReference<Map<String, dynamic>> _logs(
     String uid,
   ) {
     return _db
         .collection('users')
         .doc(uid)
-        .collection('waterLogs')
+        .collection('waterLogs');
+  }
+
+  // Menambahkan konsumsi air
+  Future<void> addWaterIntake({
+    required String uid,
+    required int amountMl,
+  }) async {
+    if (amountMl <= 0) {
+      throw ArgumentError('Jumlah air harus lebih dari 0');
+    }
+
+    await _logs(uid).add({
+      'amountMl': amountMl,
+      'timestamp': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // Mengambil riwayat secara realtime
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      getWaterLogs(String uid) {
+    return _logs(uid)
         .orderBy('timestamp', descending: true)
-        .snapshots();
+        .snapshots()
+        .map((snapshot) => snapshot.docs);
   }
 
   // Menghapus catatan
@@ -35,26 +41,20 @@ class WaterFirestoreService {
     required String uid,
     required String logId,
   }) async {
-    await _db
-        .collection('users')
-        .doc(uid)
-        .collection('waterLogs')
-        .doc(logId)
-        .delete();
+    await _logs(uid).doc(logId).delete();
   }
 
-  // Mengubah catatan
+  // Mengedit catatan
   Future<void> updateWaterIntake({
     required String uid,
     required String logId,
     required int newAmount,
   }) async {
-    await _db
-        .collection('users')
-        .doc(uid)
-        .collection('waterLogs')
-        .doc(logId)
-        .update({
+    if (newAmount <= 0) {
+      throw ArgumentError('Jumlah air tidak valid');
+    }
+
+    await _logs(uid).doc(logId).update({
       'amountMl': newAmount,
     });
   }
