@@ -1,6 +1,4 @@
-
 import 'package:flutter/material.dart';
-
 import '../widgets/custom_bottom_navigation.dart';
 import 'dashboard_screen.dart';
 import 'history_screen.dart';
@@ -15,8 +13,7 @@ class MainNavigationScreen extends StatefulWidget {
       _MainNavigationScreenState();
 }
 
-class _MainNavigationScreenState
-    extends State<MainNavigationScreen> {
+class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
 
   final List<Widget> _pages = const [

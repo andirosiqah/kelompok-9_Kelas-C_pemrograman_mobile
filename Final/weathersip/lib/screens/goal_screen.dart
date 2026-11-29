@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -14,6 +13,8 @@ class GoalScreen extends StatefulWidget {
 
 class _GoalScreenState extends State<GoalScreen> {
   late TextEditingController _goalController;
+
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -33,8 +34,11 @@ class _GoalScreenState extends State<GoalScreen> {
     super.dispose();
   }
 
-  void _saveGoal() {
-    final amount = int.tryParse(_goalController.text);
+  // SAVE DAILY GOAL
+  Future<void> _saveGoal() async {
+    if (_isSaving) return;
+
+    final amount = int.tryParse(_goalController.text.trim());
 
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -45,15 +49,35 @@ class _GoalScreenState extends State<GoalScreen> {
       return;
     }
 
-    context.read<WaterProvider>().setDailyGoal(amount);
+    setState(() {
+      _isSaving = true;
+    });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Daily goal updated successfully!'),
-      ),
-    );
+    try {
+      await context.read<WaterProvider>().setDailyGoal(amount);
 
-    Navigator.pop(context);
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Daily goal updated successfully!'),
+        ),
+      );
+
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update goal: $e'),
+        ),
+      );
+
+      setState(() {
+        _isSaving = false;
+      });
+    }
   }
 
   @override
@@ -64,7 +88,9 @@ class _GoalScreenState extends State<GoalScreen> {
       appBar: AppBar(
         title: const Text(
           'Daily Goal',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
       body: Padding(
@@ -117,6 +143,7 @@ class _GoalScreenState extends State<GoalScreen> {
             TextField(
               controller: _goalController,
               keyboardType: TextInputType.number,
+              enabled: !_isSaving,
               decoration: InputDecoration(
                 hintText: 'Example: 2000',
                 suffixText: 'ml',
@@ -143,8 +170,16 @@ class _GoalScreenState extends State<GoalScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _saveGoal,
-                child: const Text('Save Goal'),
+                onPressed: _isSaving ? null : _saveGoal,
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Text('Save Goal'),
               ),
             ),
           ],
