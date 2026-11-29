@@ -5,6 +5,9 @@ import 'dashboard_screen.dart';
 import 'history_screen.dart';
 import 'friends_screen.dart';
 import 'profile_screen.dart';
+import 'package:provider/provider.dart';
+import '../providers/water_provider.dart';
+import '../services/goal_watcher.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -16,6 +19,7 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+  late final GoalWatcher _goalWatcher;
 
   final List<Widget> _pages = const [
     DashboardScreen(),
@@ -30,6 +34,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     NotificationService.requestedTab.addListener(_applyRequestedTab);
     // Kalau aplikasi dibuka dari notifikasi, permintaan tab sudah menunggu.
     WidgetsBinding.instance.addPostFrameCallback((_) => _applyRequestedTab());
+    _goalWatcher = GoalWatcher(context.read<WaterProvider>())..start();
   }
 
   void _applyRequestedTab() {
@@ -43,6 +48,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   void dispose() {
     NotificationService.requestedTab.removeListener(_applyRequestedTab);
+    _goalWatcher.stop();
     super.dispose();
   }
 
