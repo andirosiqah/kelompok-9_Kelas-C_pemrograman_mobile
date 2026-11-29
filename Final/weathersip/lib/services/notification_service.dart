@@ -156,6 +156,39 @@ Future<void> removeTokenFromCurrentUser() async {
   navigatorKey.currentState?.popUntil((r) => r.isFirst);
   requestedTab.value = _tabByScreen[screen] ?? 0;
 }
+    /// Notifikasi "target harian tercapai". Di web tampil sebagai SnackBar,
+  /// di Android/iOS sebagai notifikasi lokal.
+  Future<void> showGoalReached({
+    required int consumedMl,
+    required int goalMl,
+  }) async {
+    const title = 'Target hari ini tercapai 🎉';
+    final body =
+        'Kamu sudah minum $consumedMl ml dari target $goalMl ml. Pertahankan!';
+
+    if (kIsWeb || !_isMobile) {
+      messengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text('$title\n$body')),
+      );
+      return;
+    }
+
+    await _local.show(
+      id: 9001,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channel.id,
+          _channel.name,
+          channelDescription: _channel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      ),
+      payload: 'home',
+    );
+  }
   Future<void> _showForeground(RemoteMessage message) async {
     final n = message.notification;
     if (n == null) return;
