@@ -1,4 +1,6 @@
 // lib/services/notification_service.dart
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +22,20 @@ class NotificationService {
   /// ditampilkan dari service ini (dipakai di web saat tab sedang terbuka).
   static final GlobalKey<ScaffoldMessengerState> messengerKey =
       GlobalKey<ScaffoldMessengerState>();
+  /// Navigator global, dipakai untuk menutup layar yang sedang terbuka.
+static final GlobalKey<NavigatorState> navigatorKey =
+    GlobalKey<NavigatorState>();
+
+/// Tab tujuan setelah notifikasi diklik: 0 Home, 1 History, 2 Friends, 3 Profil.
+/// null = tidak ada permintaan. MainNavigationScreen membaca lalu mengosongkannya.
+static final ValueNotifier<int?> requestedTab = ValueNotifier<int?>(null);
+
+static const Map<String, int> _tabByScreen = {
+  'home': 0,
+  'history': 1,
+  'friends': 2,
+  'profile': 3,
+};
 
   /// VAPID key web: Firebase Console > Project settings > Cloud Messaging
   /// > Web Push certificates > Key pair.
@@ -58,10 +74,18 @@ class NotificationService {
         tz.setLocalLocation(tz.UTC);
 
         await _local.initialize(
-          settings: const InitializationSettings(
-            android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-          ),
-        );
+  settings: const InitializationSettings(
+    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+  ),
+  onDidReceiveNotificationResponse: (response) =>
+      _handleTap(response.payload),
+);
+
+// Aplikasi dibuka dari kondisi tertutup lewat notifikasi lokal
+final launch = await _local.getNotificationAppLaunchDetails();
+if (launch?.didNotificationLaunchApp ?? false) {
+  _handleTap(launch!.notificationResponse?.payload);
+}
         await _local
             .resolvePlatformSpecificImplementation<
                 AndroidFlutterLocalNotificationsPlugin>()
@@ -73,7 +97,15 @@ class NotificationService {
       token = await _fcm.getToken(vapidKey: kIsWeb ? _webVapidKey : null);
       debugPrint('FCM token: $token');
       // ignore: deprecated_member_use
-      _fcm.onTokenRefresh.listen((t) => token = t);
+      _fcm.onTokenRefresh.listen((t) {
+    token = t;
+  saveTokenForCurrentUser();
+});
+
+// Simpan token setiap ada pengguna login (login, register, atau sesi lama).
+FirebaseAuth.instance.authStateChanges().listen((user) {
+  if (user != null) saveTokenForCurrentUser();
+});
 
       // 4. Handler pesan
       if (!kIsWeb) {
@@ -81,15 +113,49 @@ class NotificationService {
             firebaseMessagingBackgroundHandler);
       }
       FirebaseMessaging.onMessage.listen(_showForeground);
-      FirebaseMessaging.onMessageOpenedApp.listen((m) {
-        debugPrint('Notifikasi diklik: ${m.data}');
-      });
+      FirebaseMessaging.onMessageOpenedApp
+    .listen((m) => _handleTap(m.data['screen']?.toString()));
+
+// Aplikasi dibuka dari kondisi tertutup lewat notifikasi push
+final initial = await _fcm.getInitialMessage();
+if (initial != null) _handleTap(initial.data['screen']?.toString());
     } catch (e) {
       // Jangan sampai gagal notifikasi membuat aplikasi tidak bisa dibuka.
       debugPrint('NotificationService init gagal: $e');
     }
   }
+  /// Menyimpan token FCM perangkat ini ke dokumen users/{uid}.
+Future<void> saveTokenForCurrentUser() async {
+  final user = FirebaseAuth.instance.currentUser;
+  final t = token;
+  if (user == null || t == null) return;
+  try {
+    await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+      'fcmToken': t,
+      'fcmPlatform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+      'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  } catch (e) {
+    debugPrint('Simpan token FCM gagal: $e');
+  }
+}
 
+/// Menghapus token dari akun yang sedang login (dipanggil saat logout).
+Future<void> removeTokenFromCurrentUser() async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return;
+  try {
+    await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+      'fcmToken': FieldValue.delete(),
+    }, SetOptions(merge: true));
+  } catch (e) {
+    debugPrint('Hapus token FCM gagal: $e');
+  }
+}
+  void _handleTap(String? screen) {
+  navigatorKey.currentState?.popUntil((r) => r.isFirst);
+  requestedTab.value = _tabByScreen[screen] ?? 0;
+}
   Future<void> _showForeground(RemoteMessage message) async {
     final n = message.notification;
     if (n == null) return;
@@ -114,6 +180,7 @@ class NotificationService {
           priority: Priority.high,
         ),
       ),
+      payload: message.data['screen']?.toString(),
     );
   }
   
@@ -186,6 +253,7 @@ class NotificationService {
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
+        payload: 'home',
       );
       count++;
     }

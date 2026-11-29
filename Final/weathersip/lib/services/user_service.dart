@@ -14,7 +14,7 @@ class UserService {
       'email': email,
       'dailyGoalMl': 2000,
       'createdAt': FieldValue.serverTimestamp(),
-    });
+    },SetOptions(merge: true));
   }
 
   Future<Map<String, dynamic>?> getUserProfile(

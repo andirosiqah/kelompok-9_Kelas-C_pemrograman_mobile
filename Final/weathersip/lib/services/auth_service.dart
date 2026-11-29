@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'notification_service.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -35,6 +36,7 @@ class AuthService {
 
   // Logout
   Future<void> logout() async {
-    await _auth.signOut();
-  }
+  await NotificationService.instance.removeTokenFromCurrentUser();
+  await _auth.signOut();
+}
 }
