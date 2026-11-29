@@ -59,7 +59,7 @@ class UserService {
       transaction.set(userRef, {
         ...user.toMap(),
         'createdAt': FieldValue.serverTimestamp(),
-      });
+      }, SetOptions(merge: true));
 
       // Menyimpan profil publik untuk pencarian teman.
       transaction.set(publicProfileRef, {

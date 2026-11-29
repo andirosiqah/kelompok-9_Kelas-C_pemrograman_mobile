@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/notification_service.dart';
 import '../widgets/custom_bottom_navigation.dart';
 import 'dashboard_screen.dart';
 import 'history_screen.dart';
@@ -22,6 +23,28 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     FriendsScreen(),
     ProfileScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    NotificationService.requestedTab.addListener(_applyRequestedTab);
+    // Kalau aplikasi dibuka dari notifikasi, permintaan tab sudah menunggu.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _applyRequestedTab());
+  }
+
+  void _applyRequestedTab() {
+    final tab = NotificationService.requestedTab.value;
+    if (tab == null) return;
+    NotificationService.requestedTab.value = null;
+    if (!mounted) return;
+    setState(() => _currentIndex = tab);
+  }
+
+  @override
+  void dispose() {
+    NotificationService.requestedTab.removeListener(_applyRequestedTab);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
