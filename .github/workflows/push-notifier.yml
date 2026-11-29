@@ -1,0 +1,67 @@
+# .github/workflows/push-notifier.yml
+# Menjalankan tools/notifier/send.mjs secara terjadwal.
+# Cron memakai UTC. WITA = UTC+8.
+name: Push Notifier
+
+on:
+  schedule:
+    - cron: '0 4 * * *'   # 12:00 WITA -> cek cuaca panas
+    - cron: '0 9 * * *'   # 17:00 WITA -> pengingat target belum tercapai
+  workflow_dispatch:       # tombol "Run workflow" untuk uji manual
+    inputs:
+      mode:
+        description: 'Mode pengiriman'
+        required: true
+        default: 'evening'
+        type: choice
+        options:
+          - heat
+          - evening
+      dry:
+        description: 'Dry run (tidak mengirim)'
+        required: true
+        default: true
+        type: boolean
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/notifier
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/notifier/package-lock.json
+
+      - run: npm ci
+
+      - name: Tulis service account key
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > serviceAccountKey.json
+
+      - name: Tentukan mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
+            if [ "${{ inputs.dry }}" = "true" ]; then echo "flag=--dry" >> "$GITHUB_OUTPUT"; else echo "flag=" >> "$GITHUB_OUTPUT"; fi
+          elif [ "${{ github.event.schedule }}" = "0 4 * * *" ]; then
+            echo "mode=heat" >> "$GITHUB_OUTPUT"
+            echo "flag=" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=evening" >> "$GITHUB_OUTPUT"
+            echo "flag=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Kirim notifikasi
+        run: node send.mjs ${{ steps.mode.outputs.mode }} ${{ steps.mode.outputs.flag }}
+
+      - name: Hapus key
+        if: always()
+        run: rm -f serviceAccountKey.json
