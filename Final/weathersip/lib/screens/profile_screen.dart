@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
@@ -19,8 +18,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final UserService _userService = UserService();
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
-
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   // Profile data from Firestore
   final Map<String, String> _profileData = {
@@ -114,58 +111,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ==========================================
 
   Future<void> _saveProfile({
-    required String field,
-    required String value,
-  }) async {
-    final uid = _uid;
+  required String field,
+  required String value,
+}) async {
+  final uid = _uid;
 
-    if (uid == null) return;
+  if (uid == null) return;
 
-    final fieldKey = {
-      'Name': 'name',
-      'Username': 'username',
-      'Age': 'age',
-      'Gender': 'gender',
-      'Weight': 'weight',
-    }[field];
-
-    if (fieldKey == null) return;
-
-    dynamic dataValue = value;
-
-    if (field == 'Age') {
-      dataValue = int.tryParse(value);
-
-      if (dataValue == null ||
-          dataValue < 1 ||
-          dataValue > 100) {
-        throw Exception('Age must be between 1 and 100.');
-      }
-    }
-
-    if (field == 'Weight') {
-      dataValue = double.tryParse(value);
-
-      if (dataValue == null ||
-          dataValue <= 0 ||
-          dataValue > 300) {
-        throw Exception('Please enter a valid weight.');
-      }
-    }
-
-    await _db.collection('users').doc(uid).set(
-      {
-        fieldKey: dataValue,
-      },
-      SetOptions(merge: true),
+  // Username harus melalui proses khusus agar registry
+  // dan public profile ikut diperbarui.
+  if (field == 'Username') {
+    await _userService.updateUsername(
+      uid: uid,
+      newUsername: value,
     );
 
     if (!mounted) return;
 
     setState(() {
-      _profileData[field] = value;
+      _profileData['Username'] = value.trim();
     });
+
+    return;
   }
+
+  final fieldKey = {
+    'Name': 'name',
+    'Age': 'age',
+    'Gender': 'gender',
+    'Weight': 'weight',
+  }[field];
+
+  if (fieldKey == null) return;
+
+  dynamic dataValue = value;
+
+  if (field == 'Age') {
+    dataValue = int.tryParse(value);
+
+    if (dataValue == null || dataValue < 1 || dataValue > 100) {
+      throw Exception('Age must be between 1 and 100.');
+    }
+  }
+
+  if (field == 'Weight') {
+    dataValue = double.tryParse(value);
+
+    if (dataValue == null ||
+        dataValue <= 0 ||
+        dataValue > 300) {
+      throw Exception('Please enter a valid weight.');
+    }
+  }
+
+  await _userService.updateProfile(
+    uid: uid,
+    data: {
+      fieldKey: dataValue,
+    },
+  );
+
+  if (!mounted) return;
+
+  setState(() {
+    _profileData[field] = value;
+  });
+}
 
   // ==========================================
   // TOGGLE INFORMATION VISIBILITY
@@ -186,16 +197,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ==========================================
 
   Future<void> _editProfile(String field) async {
-    if (field == 'Username') {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Username tidak dapat diubah.',
-        ),
-      ),
-    );
-    return;
-  }
     String? result;
 
     if (field == 'Gender') {
@@ -215,9 +216,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const SizedBox(height: 16),
-
                   ListTile(
                     leading: const Icon(Icons.male),
                     title: const Text('Male'),
@@ -231,7 +230,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Navigator.pop(sheetContext, 'Male');
                     },
                   ),
-
                   ListTile(
                     leading: const Icon(Icons.female),
                     title: const Text('Female'),
@@ -259,8 +257,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final int minimum = field == 'Age' ? 1 : 20;
       final int maximum = field == 'Age' ? 100 : 200;
 
-      int selectedValue =
-          currentValue.clamp(minimum, maximum);
+      int selectedValue = currentValue.clamp(minimum, maximum);
 
       result = await showModalBottomSheet<String>(
         context: context,
@@ -282,32 +279,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-
                       const SizedBox(height: 12),
-
                       SizedBox(
                         height: 180,
                         child: ListWheelScrollView.useDelegate(
                           controller: FixedExtentScrollController(
-                            initialItem:
-                                selectedValue - minimum,
+                            initialItem: selectedValue - minimum,
                           ),
                           itemExtent: 45,
-                          physics:
-                              const FixedExtentScrollPhysics(),
+                          physics: const FixedExtentScrollPhysics(),
                           onSelectedItemChanged: (index) {
                             setSheetState(() {
                               selectedValue = minimum + index;
                             });
                           },
-                          childDelegate:
-                              ListWheelChildBuilderDelegate(
+                          childDelegate: ListWheelChildBuilderDelegate(
                             childCount: maximum - minimum + 1,
                             builder: (context, index) {
                               final value = minimum + index;
-
-                              final isSelected =
-                                  value == selectedValue;
+                              final isSelected = value == selectedValue;
 
                               return Center(
                                 child: Text(
@@ -315,8 +305,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       ? '$value kg'
                                       : '$value',
                                   style: TextStyle(
-                                    fontSize:
-                                        isSelected ? 24 : 18,
+                                    fontSize: isSelected ? 24 : 18,
                                     fontWeight: isSelected
                                         ? FontWeight.bold
                                         : FontWeight.normal,
@@ -330,9 +319,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ),
-
                       const SizedBox(height: 16),
-
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
@@ -366,8 +353,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
             content: TextField(
               controller: controller,
               autofocus: true,
+              textCapitalization: field == 'Username'
+                  ? TextCapitalization.none
+                  : TextCapitalization.words,
+              autocorrect: field != 'Username',
+              enableSuggestions: field != 'Username',
               decoration: InputDecoration(
                 labelText: field,
+                prefixText: field == 'Username' ? '@' : null,
+                hintText: field == 'Username'
+                    ? 'Enter new username'
+                    : 'Enter $field',
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -396,34 +392,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
       controller.dispose();
     }
 
-    // Save changes to Firestore
-    if (result != null && mounted) {
-      try {
-        await _saveProfile(
-          field: field,
-          value: result,
-        );
+    if (result == null || !mounted) return;
 
-        if (!mounted) return;
+    // Validasi username sebelum dikirim ke Firestore.
+    if (field == 'Username') {
+      final usernameRegex = RegExp(r'^[a-zA-Z0-9_]{3,20}$');
 
-        setState(() {
-          _visibleFields.add(field);
-        });
-
+      if (!usernameRegex.hasMatch(result)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Profile updated successfully!'),
+            content: Text(
+              'Username harus 3–20 karakter dan hanya boleh '
+              'berisi huruf, angka, atau underscore.',
+            ),
           ),
         );
-      } catch (e) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update profile: $e'),
-          ),
-        );
+        return;
       }
+    }
+
+    try {
+      await _saveProfile(
+        field: field,
+        value: result,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _visibleFields.add(field);
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profile updated successfully!'),
+        ),
+      );
+    } on UsernameAlreadyTakenException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update profile: $e'),
+        ),
+      );
     }
   }
 
