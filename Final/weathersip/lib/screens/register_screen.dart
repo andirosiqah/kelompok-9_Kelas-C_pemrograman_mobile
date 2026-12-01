@@ -14,39 +14,187 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+
   final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
   final AuthService _authService = AuthService();
   final UserService _userService = UserService();
 
   bool _isLoading = false;
   bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
   static const Color primaryColor = Color(0xFF287F9B);
   static const Color darkColor = Color(0xFF244653);
   static const Color backgroundColor = Color(0xFFEAF8FC);
+  
 
+  // Validasi Gmail.
+  bool _isValidGmail(String email) {
+    return RegExp(
+      r'^[a-zA-Z0-9._%+-]+@gmail\.com$',
+    ).hasMatch(email.trim());
+  }
+
+  // Validasi username.
+  bool _isValidUsername(String username) {
+    return RegExp(
+      r'^[a-zA-Z0-9_]{3,20}$',
+    ).hasMatch(username.trim());
+  }
+
+  // Validasi password.
+  bool get _hasMinLength =>
+      _passwordController.text.length >= 8;
+
+  bool get _hasUppercase =>
+      RegExp(r'[A-Z]').hasMatch(_passwordController.text);
+
+  bool get _hasLowercase =>
+      RegExp(r'[a-z]').hasMatch(_passwordController.text);
+
+  bool get _hasNumber =>
+      RegExp(r'[0-9]').hasMatch(_passwordController.text);
+
+  bool get _hasSpecialCharacter =>
+      RegExp(r'[!@#$%^&*(),.?":{}|<>_\-+=]')
+          .hasMatch(_passwordController.text);
+
+  bool get _hasNoSpaces =>
+      !RegExp(r'\s').hasMatch(_passwordController.text);
+
+  bool get _isPasswordValid =>
+      _hasMinLength &&
+      _hasUppercase &&
+      _hasLowercase &&
+      _hasNumber &&
+      _hasSpecialCharacter &&
+      _hasNoSpaces;
+
+  // Menampilkan indikator persyaratan password.
+  Widget _passwordRequirement(String text, bool isValid) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(
+        children: [
+          Icon(
+            isValid ? Icons.check_circle : Icons.cancel_outlined,
+            size: 16,
+            color: isValid ? Colors.green : Colors.grey,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              color: isValid ? Colors.green : Colors.grey,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Membersihkan akun Firebase jika penyimpanan profil gagal.
+  Future<void> _cleanupAuthUser(User user) async {
+    try {
+      await user.delete();
+    } catch (_) {
+      try {
+        await _authService.logout();
+      } catch (_) {
+        // Tidak melakukan apa pun jika logout juga gagal.
+      }
+    }
+  }
+
+  // Proses registrasi.
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+      ),
+    );
+  }
   Future<void> _register() async {
+  // Validasi nama.
+  if (_nameController.text.trim().isEmpty) {
+    _showError('Nama lengkap wajib diisi.');
+    return;
+  }
+  
+
+  // Validasi username.
+  if (!_isValidUsername(_usernameController.text)) {
+    _showError(
+      'Username harus terdiri dari 3-20 karakter '
+      'berupa huruf, angka, atau underscore.',
+    );
+    return;
+  }
+
+  // Validasi Gmail.
+  if (!_isValidGmail(_emailController.text)) {
+    _showError('Gunakan alamat email dengan domain @gmail.com.');
+    return;
+  }
+
+  // Validasi password.
+  if (!_isPasswordValid) {
+    _showError('Password belum memenuhi semua ketentuan.');
+    return;
+  }
+
+  // Validasi konfirmasi password.
+  if (_confirmPasswordController.text != _passwordController.text) {
+    _showError('Konfirmasi password tidak sama.');
+    return;
+  }
+
+  setState(() {
+    _isLoading = true;
+  });
+
     setState(() {
       _isLoading = true;
     });
 
+    User? createdUser;
+
     try {
+      final email = _emailController.text.trim().toLowerCase();
+      final username = _usernameController.text.trim();
+
+      // Membuat akun Firebase Authentication.
       final credential = await _authService.register(
-        email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
+        email: email,
+        password: _passwordController.text,
       );
 
-      final user = credential.user;
+      createdUser = credential.user;
 
-      if (user != null) {
+      if (createdUser == null) {
+        throw Exception('Gagal membuat akun pengguna.');
+      }
+
+      // Menyimpan profil dan mengklaim username di Firestore.
+      try {
         await _userService.createUserProfile(
-          uid: user.uid,
+          uid: createdUser.uid,
           name: _nameController.text.trim(),
-          email: user.email ?? '',
+          email: email,
+          username: username,
         );
+      } catch (_) {
+        // Jika penyimpanan profil gagal, hapus akun Auth
+        // agar tidak meninggalkan akun tanpa profil.
+        await _cleanupAuthUser(createdUser);
+        rethrow;
       }
 
       if (!mounted) return;
@@ -54,19 +202,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Registrasi berhasil!'),
+          backgroundColor: Colors.green,
         ),
       );
 
       Navigator.pop(context);
+    } on UsernameAlreadyTakenException {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Username sudah digunakan. Silakan pilih username lain.',
+          ),
+        ),
+      );
     } on FirebaseAuthException catch (e) {
-      String message = 'Registrasi gagal';
+      String message = 'Registrasi gagal. Silakan coba lagi.';
 
       if (e.code == 'email-already-in-use') {
-        message = 'Email sudah digunakan.';
+        message = 'Email sudah terdaftar.';
       } else if (e.code == 'weak-password') {
         message = 'Password terlalu lemah.';
       } else if (e.code == 'invalid-email') {
-        message = 'Email tidak valid.';
+        message = 'Format email tidak valid.';
+      } else if (e.code == 'operation-not-allowed') {
+        message = 'Registrasi email/password belum diaktifkan.';
       }
 
       if (!mounted) return;
@@ -78,7 +239,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Terjadi kesalahan: $e')),
+        SnackBar(
+          content: Text('Terjadi kesalahan: $e'),
+        ),
       );
     } finally {
       if (mounted) {
@@ -96,11 +259,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     TextInputType keyboardType = TextInputType.text,
     bool obscureText = false,
     Widget? suffixIcon,
+    ValueChanged<String>? onChanged,
   }) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
       obscureText: obscureText,
+      onChanged: onChanged,
       style: const TextStyle(
         color: darkColor,
         fontSize: 14,
@@ -158,8 +323,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
+
     super.dispose();
   }
 
@@ -295,6 +463,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           icon: Icons.email_outlined,
                           keyboardType: TextInputType.emailAddress,
                         ),
+                        const SizedBox(height: 18),
+
+                        // USERNAME
+                        _buildLabel('Username'),
+
+                        const SizedBox(height: 9),
+
+                        _buildInputField(
+                          hint: 'Create a username (3-20 characters)',
+                          controller: _usernameController,
+                          icon: Icons.alternate_email_rounded,
+                        ),
 
                         const SizedBox(height: 18),
 
@@ -321,9 +501,73 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               color: const Color(0xFF8CA4AE),
                             ),
                           ),
+                          onChanged: (_) {
+                            setState(() {});
+                          },
+                                                ),
+
+                        const SizedBox(height: 12),
+
+                        // PASSWORD REQUIREMENTS
+                        _passwordRequirement(
+                          'Minimal 8 karakter',
+                          _hasMinLength,
+                        ),
+                        _passwordRequirement(
+                          'Minimal 1 huruf besar (A-Z)',
+                          _hasUppercase,
+                        ),
+                        _passwordRequirement(
+                          'Minimal 1 huruf kecil (a-z)',
+                          _hasLowercase,
+                        ),
+                        _passwordRequirement(
+                          'Minimal 1 angka (0-9)',
+                          _hasNumber,
+                        ),
+                        _passwordRequirement(
+                          'Minimal 1 karakter khusus',
+                          _hasSpecialCharacter,
+                        ),
+                        _passwordRequirement(
+                          'Tidak boleh mengandung spasi',
+                          _hasNoSpaces,
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // CONFIRM PASSWORD
+                        _buildLabel('Confirm Password'),
+
+                        const SizedBox(height: 9),
+
+                        _buildInputField(
+                          hint: 'Confirm your password',
+                          controller: _confirmPasswordController,
+                          icon: Icons.lock_outline_rounded,
+                          obscureText: _obscureConfirmPassword,
+                          suffixIcon: IconButton(
+                            onPressed: () {
+                              setState(() {
+                                _obscureConfirmPassword =
+                                    !_obscureConfirmPassword;
+                              });
+                            },
+                            icon: Icon(
+                              _obscureConfirmPassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              color: const Color(0xFF8CA4AE),
+                            ),
+                          ),
+                          onChanged: (_) {
+                            setState(() {});
+                          },
                         ),
 
                         const SizedBox(height: 28),
+
+                        // REGISTER BUTTON
 
                         // REGISTER BUTTON
                         SizedBox(

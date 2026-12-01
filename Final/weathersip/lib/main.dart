@@ -36,6 +36,7 @@ class WeatherSipApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       scaffoldMessengerKey: NotificationService.messengerKey, 
+      navigatorKey: NotificationService.navigatorKey,
       title: 'WeatherSip',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,

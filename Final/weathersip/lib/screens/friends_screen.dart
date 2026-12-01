@@ -1,5 +1,6 @@
-
 import 'package:flutter/material.dart';
+
+import '../services/friends_service.dart';
 import '../theme/app_theme.dart';
 import 'friend_detail_screen.dart';
 
@@ -11,140 +12,12 @@ class FriendsScreen extends StatefulWidget {
 }
 
 class _FriendsScreenState extends State<FriendsScreen> {
-  final List<Map<String, dynamic>> _users = [
-    {
-      'name': 'James',
-      'username': '@jamescortis',
-      'status': 'none',
-    },
-    {
-      'name': 'Carmen',
-      'username': '@carmenh2h',
-      'status': 'followsYou',
-    },
-    {
-      'name': 'Sehun',
-      'username': '@sehunbungsu',
-      'status': 'following',
-    },
-    {
-      'name': 'Dina',
-      'username': '@dinasaurus',
-      'status': 'friends',
-    },
-  ];
+  final FriendsService _service = FriendsService();
 
-  void _handleFollow(Map<String, dynamic> user) {
-    setState(() {
-      switch (user['status']) {
-        case 'none':
-          user['status'] = 'following';
-          break;
-        case 'followsYou':
-          user['status'] = 'friends';
-          break;
-        case 'following':
-          user['status'] = 'none';
-          break;
-      }
-    });
-  }
-
-  void _handleUnfriend(Map<String, dynamic> user) {
-  setState(() {
-    user['status'] = 'none';
-  });
-}
-
-  void _openFriendDetail(Map<String, dynamic> user) {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => FriendDetailScreen(
-        friendName: user['name'],
-        friendUsername: user['username'],
-        onUnfriend: () => _handleUnfriend(user),
-      ),
-    ),
-  );
-}
-
-  @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text(
-            'Friends',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          bottom: TabBar(
-            indicatorColor: AppColors.primary,
-            indicatorWeight: 3,
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.grey,
-            tabs: [
-              const Tab(
-                icon: Icon(Icons.explore_rounded),
-                text: 'Discover',
-              ),
-              Tab(
-                icon: const Icon(Icons.people_rounded),
-                text: 'My Friends (${_users.where((u) => u['status'] == 'friends').length})',
-              ),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [
-            _DiscoverTab(
-              users: _users,
-              onFollow: _handleFollow,
-            ),
-            _MyFriendsTab(
-              users: _users,
-              onFriendTap: _openFriendDetail,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// DISCOVER TAB
-
-class _DiscoverTab extends StatefulWidget {
-  final List<Map<String, dynamic>> users;
-  final Function(Map<String, dynamic>) onFollow;
-
-  const _DiscoverTab({
-    required this.users,
-    required this.onFollow,
-  });
-
-  @override
-  State<_DiscoverTab> createState() => _DiscoverTabState();
-}
-
-class _DiscoverTabState extends State<_DiscoverTab> {
   final TextEditingController _searchController =
       TextEditingController();
 
-  List<Map<String, dynamic>> get _filteredUsers {
-    final query = _searchController.text.toLowerCase();
-
-    return widget.users.where((user) {
-      final isNotFriend = user['status'] != 'friends';
-
-      final matchesSearch =
-          user['name'].toString().toLowerCase().contains(query) ||
-          user['username'].toString().toLowerCase().contains(query);
-
-      return isNotFriend && matchesSearch;
-    }).toList();
-  }
+  String _keyword = '';
 
   @override
   void dispose() {
@@ -152,153 +25,119 @@ class _DiscoverTabState extends State<_DiscoverTab> {
     super.dispose();
   }
 
-  
-  Widget _buildFollowButton(Map<String, dynamic> user) {
-    final status = user['status'];
+  // ===========================================================
+  // LOGIKA (dari main / teman backend) - jangan diubah
+  // ===========================================================
 
-    if (status == 'following') {
-      return OutlinedButton(
-        onPressed: () => widget.onFollow(user),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          side: BorderSide(
-            color: AppColors.primary.withValues(alpha: 0.35),
+  Future<void> _toggleFollow(
+    Map<String, dynamic> user,
+    FriendStatus status,
+  ) async {
+    try {
+      final uid = user['uid'] as String;
+
+      if (status == FriendStatus.following ||
+          status == FriendStatus.friends) {
+        await _service.unfollowUser(uid);
+      } else {
+        await _service.followUser(uid);
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            status == FriendStatus.following ||
+                    status == FriendStatus.friends
+                ? 'Berhasil berhenti mengikuti.'
+                : 'Berhasil mengikuti pengguna.',
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-          ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: 13,
-            vertical: 10,
-          ),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.check_rounded, size: 16),
-            SizedBox(width: 5),
-            Text(
-              'Following',
-              style: TextStyle(fontSize: 12),
-            ),
-          ],
         ),
       );
-    }
+    } catch (e) {
+      if (!mounted) return;
 
-    return ElevatedButton(
-      onPressed: () => widget.onFollow(user),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(13),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal: $e')),
+      );
+    }
+  }
+
+  // ===========================================================
+  // TAMPILAN (dari integration/weathersip)
+  // ===========================================================
+
+  Widget _buildHeaderCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    Widget? badge,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            AppColors.primary,
+            AppColors.accentBlue,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 15,
-          vertical: 10,
-        ),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            status == 'followsYou'
-              ? Icons.person_add_alt_1_rounded
-              : Icons.add_rounded,
-            size: 16,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.5,
+                    color: Colors.white.withValues(alpha: 0.9),
+                  ),
+                ),
+                if (badge != null) ...[
+                  const SizedBox(height: 12),
+                  badge,
+                ],
+              ],
+            ),
           ),
-          const SizedBox(width: 5),
-          Text(
-            status == 'followsYou' ? 'Follow Back' : 'Follow',
-            style: const TextStyle(fontSize: 12),
+          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              color: Colors.white,
+              size: 34,
+            ),
           ),
         ],
       ),
     );
   }
 
-
-  Widget _buildUserCard(Map<String, dynamic> user) {
-    return _UserCard(
-      user: user,
-      trailing: _buildFollowButton(user),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final users = _filteredUsers;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [
-                AppColors.primary,
-                AppColors.accentBlue,
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Find Friends',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                    'Connect with other WeatherSip users '
-                    'and build healthy habits together!',
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.5,
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.all(13),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.18),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.people_alt_rounded,
-                color: Colors.white,
-                size: 34,
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 22),
-
-
-          
-    Container(
+  Widget _buildSearchField() {
+    return Container(
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(18),
@@ -315,9 +154,12 @@ class _DiscoverTabState extends State<_DiscoverTab> {
       ),
       child: TextField(
         controller: _searchController,
-        onChanged: (_) => setState(() {}),
+        onChanged: (value) {
+          setState(() => _keyword = value);
+        },
         decoration: InputDecoration(
-          hintText: 'Search by name or username...',
+          // Teks hint disesuaikan dengan logika backend (cari by username)
+          hintText: 'Search by username...',
           hintStyle: const TextStyle(
             color: AppColors.grey,
             fontSize: 13,
@@ -326,269 +168,239 @@ class _DiscoverTabState extends State<_DiscoverTab> {
             Icons.search_rounded,
             color: AppColors.primary,
           ),
-          suffixIcon: _searchController.text.isNotEmpty
-            ? IconButton(
-              icon: const Icon(
-                Icons.close_rounded,
-                color: AppColors.grey,
-              ),
-              onPressed: () {
-                _searchController.clear();
-                setState(() {});
-              },
-            )
-          : null,
-      filled: true,
-      fillColor: Colors.transparent,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 16,
-      ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(
-          color: AppColors.primary,
-          width: 1.2,
-        ),
-      ),
-    ),
-  ),
-),
-
-
-          const SizedBox(height: 28),
-
-          Text(
-            _searchController.text.isEmpty
-                ? 'Suggested People'
-                : 'Search Results',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.darkText,
+          suffixIcon: _keyword.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: AppColors.grey,
+                  ),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _keyword = '');
+                  },
+                ),
+          filled: true,
+          fillColor: Colors.transparent,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: const BorderSide(
+              color: AppColors.primary,
+              width: 1.2,
             ),
           ),
+        ),
+      ),
+    );
+  }
 
-          const SizedBox(height: 16),
+  Widget _buildFollowButton(
+    Map<String, dynamic> user,
+    FriendStatus status,
+  ) {
+    if (status == FriendStatus.following ||
+        status == FriendStatus.friends) {
+      return OutlinedButton(
+        onPressed: () => _toggleFollow(user, status),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primary,
+          side: BorderSide(
+            color: AppColors.primary.withValues(alpha: 0.35),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 13,
+            vertical: 10,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.check_rounded, size: 16),
+            const SizedBox(width: 5),
+            Text(
+              status == FriendStatus.friends ? 'Friends' : 'Following',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
 
-          if (users.isEmpty)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(30),
-                child: Text(
-                  'No users found.',
-                  style: TextStyle(color: AppColors.grey),
-                ),
-              ),
-            )
-          else
-            ...users.map(_buildUserCard),
+    return ElevatedButton(
+      onPressed: () => _toggleFollow(user, status),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 15,
+          vertical: 10,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            status == FriendStatus.followsYou
+                ? Icons.person_add_alt_1_rounded
+                : Icons.add_rounded,
+            size: 16,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            status == FriendStatus.followsYou
+                ? 'Follow Back'
+                : 'Follow',
+            style: const TextStyle(fontSize: 12),
+          ),
         ],
       ),
     );
   }
-}
 
-// MY FRIENDS TAB
-
-class _MyFriendsTab extends StatelessWidget {
-  final List<Map<String, dynamic>> users;
-  final Function(Map<String, dynamic>) onFriendTap;
-
-  const _MyFriendsTab({
-    required this.users,
-    required this.onFriendTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final friends = users
-        .where((user) => user['status'] == 'friends')
-        .toList();
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-              colors: [
-              AppColors.primary,
-              AppColors.accentBlue,
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'My Friends',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+  Widget _buildFriendTrailing(Map<String, dynamic> friend) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton.filledTonal(
+          tooltip: 'Remind to drink',
+          onPressed: () {
+            showDialog(
+              context: context,
+              builder: (dialogContext) {
+                return AlertDialog(
+                  icon: const Icon(
+                    Icons.water_drop_rounded,
+                    color: AppColors.primary,
+                    size: 36,
                   ),
-                  const SizedBox(height: 7),
-                  Text(
-                    'Stay connected and motivate '
-                    'each other to stay hydrated!',
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.5,
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
+                  title: const Text('Remind to Drink'),
+                  content: Text(
+                    'Send a hydration reminder to '
+                    '${friend['name'] ?? ''}?',
                   ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${friends.length} Friends',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.all(13),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.18),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.diversity_3_rounded,
-                color: Colors.white,
-                size: 34,
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 24),
-
-
-          if (friends.isEmpty)
-            _buildEmptyState()
-          else
-            
-          ...friends.map(
-            (friend) => InkWell(
-              onTap: () => onFriendTap(friend),
-              borderRadius: BorderRadius.circular(18),
-              child: _UserCard(
-                user: friend,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton.filledTonal(
-                      tooltip: 'Remind to drink',
+                  actions: [
+                    TextButton(
                       onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (dialogContext) {
-                            return AlertDialog(
-                              icon: const Icon(
-                                Icons.water_drop_rounded,
-                                color: AppColors.primary,
-                                size: 36,
-                              ),
-                              title: const Text('Remind to Drink'),
-                              content: Text(
-                                'Send a hydration reminder to '
-                                '${friend['name']}?',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () {
-                                    Navigator.pop(dialogContext);
-                                  },
-                                  child: const Text('Cancel'),
-                                ),
-                                ElevatedButton(
-                                  onPressed: () {
-                                    Navigator.pop(dialogContext);
+                        Navigator.pop(dialogContext);
+                      },
+                      child: const Text('Cancel'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(dialogContext);
 
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Reminder UI is ready. '
-                                          'Notification delivery requires FCM integration.',
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  child: const Text('OK'),
-                                ),
-                              ],
-                            );
-                          },
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Reminder UI is ready. '
+                              'Notification delivery requires FCM integration.',
+                            ),
+                          ),
                         );
                       },
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.secondary,
-                        foregroundColor: AppColors.primary,
-                      ),
-                      icon: const Icon(
-                        Icons.notifications_active_outlined,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Chip(
-                      avatar: Icon(
-                        Icons.check_circle,
-                        size: 15,
-                        color: AppColors.primary,
-                      ),
-                      label: Text('Friends'),
-                      backgroundColor: AppColors.secondary,
-                      labelStyle: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 11,
-                      ),
-                      visualDensity: VisualDensity.compact,
+                      child: const Text('OK'),
                     ),
                   ],
-                ),
-              showTapHint: true,
-            ),
+                );
+              },
+            );
+          },
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.secondary,
+            foregroundColor: AppColors.primary,
+          ),
+          icon: const Icon(
+            Icons.notifications_active_outlined,
+            size: 20,
           ),
         ),
+        const SizedBox(width: 4),
+        const Chip(
+          avatar: Icon(
+            Icons.check_circle,
+            size: 15,
+            color: AppColors.primary,
+          ),
+          label: Text('Friends'),
+          backgroundColor: AppColors.secondary,
+          labelStyle: TextStyle(
+            color: AppColors.primary,
+            fontSize: 11,
+          ),
+          visualDensity: VisualDensity.compact,
+        ),
+      ],
+    );
+  }
 
-        ],
-      ),
+  Widget _buildUserCard(
+    Map<String, dynamic> user, {
+    bool isFriend = false,
+  }) {
+    final uid = user['uid'] as String;
+
+    return FutureBuilder<FriendStatus>(
+      future: _service.getFriendStatus(uid),
+      builder: (context, snapshot) {
+        final status = snapshot.data ?? FriendStatus.none;
+
+        final Widget trailing;
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          trailing = const SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+            ),
+          );
+        } else if (isFriend) {
+          trailing = _buildFriendTrailing(user);
+        } else {
+          trailing = _buildFollowButton(user, status);
+        }
+
+        final card = _UserCard(
+          user: user,
+          trailing: trailing,
+          showTapHint: isFriend,
+        );
+
+        if (!isFriend) return card;
+
+        return InkWell(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => FriendDetailScreen(
+                  friendUid: uid,
+                ),
+              ),
+            );
+          },
+          borderRadius: BorderRadius.circular(20),
+          child: card,
+        );
+      },
     );
   }
 
@@ -634,10 +446,193 @@ class _MyFriendsTab extends StatelessWidget {
       ),
     );
   }
+
+  // ===========================================================
+  // TAB DISCOVER
+  // ===========================================================
+
+  Widget _buildDiscover() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        _buildHeaderCard(
+          title: 'Find Friends',
+          subtitle: 'Connect with other WeatherSip users '
+              'and build healthy habits together!',
+          icon: Icons.people_alt_rounded,
+        ),
+        const SizedBox(height: 22),
+
+        _buildSearchField(),
+
+        const SizedBox(height: 28),
+
+        Text(
+          _keyword.isEmpty ? 'Suggested People' : 'Search Results',
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: AppColors.darkText,
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        StreamBuilder<List<Map<String, dynamic>>>(
+          stream: _service.searchUsers(_keyword),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(30),
+                  child: Text('Error: ${snapshot.error}'),
+                ),
+              );
+            }
+
+            if (snapshot.connectionState ==
+                ConnectionState.waiting) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(30),
+                  child: CircularProgressIndicator(),
+                ),
+              );
+            }
+
+            final users = snapshot.data ?? [];
+
+            if (users.isEmpty) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(30),
+                  child: Text(
+                    'No users found.',
+                    style: TextStyle(color: AppColors.grey),
+                  ),
+                ),
+              );
+            }
+
+            return Column(
+              children: [
+                ...users.map((user) => _buildUserCard(user)),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  // ===========================================================
+  // TAB MY FRIENDS
+  // ===========================================================
+
+  Widget _buildFriends() {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _service.getMyFriends(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Text('Error: ${snapshot.error}'),
+          );
+        }
+
+        if (snapshot.connectionState ==
+            ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(),
+          );
+        }
+
+        final friends = snapshot.data ?? [];
+
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            _buildHeaderCard(
+              title: 'My Friends',
+              subtitle: 'Stay connected and motivate '
+                  'each other to stay hydrated!',
+              icon: Icons.diversity_3_rounded,
+              badge: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${friends.length} Friends',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            if (friends.isEmpty)
+              _buildEmptyState()
+            else
+              ...friends.map(
+                (friend) => _buildUserCard(
+                  friend,
+                  isFriend: true,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text(
+            'Friends',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          bottom: const TabBar(
+            indicatorColor: AppColors.primary,
+            indicatorWeight: 3,
+            labelColor: AppColors.primary,
+            unselectedLabelColor: AppColors.grey,
+            tabs: [
+              Tab(
+                icon: Icon(Icons.explore_rounded),
+                text: 'Discover',
+              ),
+              Tab(
+                icon: Icon(Icons.people_rounded),
+                text: 'My Friends',
+              ),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _buildDiscover(),
+            _buildFriends(),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-// REUSABLE USER CARD
-
+// ===============================================================
+// REUSABLE USER CARD (tampilan dari integration/weathersip)
+// ===============================================================
 
 class _UserCard extends StatelessWidget {
   final Map<String, dynamic> user;
@@ -700,7 +695,7 @@ class _UserCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  user['name'],
+                  user['name'] ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -711,7 +706,7 @@ class _UserCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  user['username'],
+                  '@${user['username'] ?? ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

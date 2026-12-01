@@ -1,13 +1,13 @@
-import '../widgets/animated_water_glass.dart';
-import 'goal_screen.dart';
-import 'package:provider/provider.dart';
-import '../providers/water_provider.dart';
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/water_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_water_glass.dart';
 import '../widgets/hydration_tip_card.dart';
 import '../widgets/weather_card.dart';
 import '../widgets/weathersip_logo.dart';
+import 'goal_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -18,6 +18,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   static const int _maxWaterAmount = 2000;
+
   bool _showWaterFeedback = false;
   String _waterFeedbackText = '';
   int _waterFeedbackId = 0;
@@ -34,81 +35,114 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!mounted || feedbackId != _waterFeedbackId) return;
 
       setState(() {
-      _showWaterFeedback = false;
+        _showWaterFeedback = false;
       });
     });
   }
 
-  void _addWater(int amount) {
+  // ADD WATER
+  Future<void> _addWater(int amount) async {
     if (amount <= 0 || amount > _maxWaterAmount) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Water amount must be between 1 and 2000 ml.'),
+          content: Text(
+            'Water amount must be between 1 and 2000 ml.',
           ),
+        ),
       );
       return;
     }
-  context.read<WaterProvider>().addWater(amount);
 
-  _showWaterAddedFeedback(amount);
-}
+    try {
+      await context.read<WaterProvider>().addWater(amount);
 
-Future<void> _showCustomAmountDialog(BuildContext context) async {
-  final controller = TextEditingController();
+      if (!mounted) return;
 
-  final amount = await showDialog<int>(
-    context: context,
-    builder: (dialogContext) {
-      return AlertDialog(
-        title: const Text('Add Water Intake'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Water amount',
-            hintText: 'Example: 300',
-            suffixText: 'ml',
-          ),
+      _showWaterAddedFeedback(amount);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to save water intake: $e'),
         ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-            },
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final value = int.tryParse(controller.text);
-
-              if (value == null || value <= 0 || value > _maxWaterAmount) {
-                ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(
-                    content: Text('Please enter an amount between 1 and 2000 ml.'),
-                  ),
-                );
-                return;
-              }
-
-              Navigator.pop(dialogContext, value);
-            },
-            child: const Text('Add'),
-          ),
-        ],
       );
-    },
-  );
-
-  controller.dispose();
-
-  if (amount != null && context.mounted) {
-    context.read<WaterProvider>().addWater(amount);
-
-    _showWaterAddedFeedback(amount);
+    }
   }
-}
 
+  // CUSTOM WATER AMOUNT DIALOG
+  Future<void> _showCustomAmountDialog() async {
+    final controller = TextEditingController();
 
+    final amount = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Add Water Intake'),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Water amount',
+              hintText: 'Example: 300',
+              suffixText: 'ml',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final value = int.tryParse(controller.text);
+
+                if (value == null ||
+                    value <= 0 ||
+                    value > _maxWaterAmount) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Please enter an amount between 1 and 2000 ml.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
+
+                Navigator.pop(dialogContext, value);
+              },
+              child: const Text('Add'),
+            ),
+          ],
+        );
+      },
+    );
+
+    controller.dispose();
+
+    if (!mounted || amount == null) return;
+
+    try {
+      await context.read<WaterProvider>().addWater(amount);
+
+      if (!mounted) return;
+
+      _showWaterAddedFeedback(amount);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to save water intake: $e'),
+        ),
+      );
+    }
+  }
+
+  // GREETING
   String _getGreeting() {
     final hour = DateTime.now().hour;
 
@@ -116,18 +150,26 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
       return 'Good morning!';
     } else if (hour < 15) {
       return 'Good afternoon!';
-    } else if (hour < 18) {
-      return 'Good evening!';
     } else {
       return 'Good evening!';
     }
   }
 
+  // DATE
   String _getDate() {
     const months = [
-      'January', 'February', 'March', 'April',
-      'May', 'June', 'July', 'August',
-      'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ];
 
     final now = DateTime.now();
@@ -187,8 +229,7 @@ Row(
 
               const SizedBox(height: 28),
 
-
-              // COMBINED WATER INTAKE CARD
+              // DAILY WATER INTAKE CARD
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(22),
@@ -262,9 +303,9 @@ Row(
                         children: [
                           AnimatedWaterGlass(
                             progress: progress,
-                            ),
+                          ),
 
-                            if (_showWaterFeedback)
+                          if (_showWaterFeedback)
                             Positioned(
                               top: -28,
                               child: TweenAnimationBuilder<double>(
@@ -273,19 +314,23 @@ Row(
                                   begin: 20,
                                   end: -35,
                                 ),
-                                duration: const Duration(milliseconds: 1000),
+                                duration: const Duration(
+                                  milliseconds: 1000,
+                                ),
                                 curve: Curves.easeOut,
                                 builder: (context, value, child) {
                                   return Transform.translate(
                                     offset: Offset(0, value),
                                     child: AnimatedOpacity(
                                       opacity: _showWaterFeedback ? 1 : 0,
-                                      duration: const Duration(milliseconds: 700),
+                                      duration: const Duration(
+                                        milliseconds: 700,
+                                      ),
                                       child: child,
                                     ),
                                   );
                                 },
-                                  child: Text(
+                                child: Text(
                                   _waterFeedbackText,
                                   style: const TextStyle(
                                     color: Colors.white,
@@ -300,7 +345,6 @@ Row(
                     ),
 
                     const SizedBox(height: 14),
-                    
 
                     // PROGRESS INFORMATION
                     Row(
@@ -388,9 +432,7 @@ Row(
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
-                        onPressed: () {
-                          _showCustomAmountDialog(context);
-                        },
+                        onPressed: _showCustomAmountDialog,
                         icon: const Icon(Icons.add, size: 18),
                         label: const Text('Custom Amount'),
                         style: OutlinedButton.styleFrom(
@@ -406,20 +448,18 @@ Row(
                         ),
                       ),
                     ),
-
-            ],
-          ),
-        ),
+                  ],
+                ),
+              ),
 
               const SizedBox(height: 28),
 
-
-              // WEATHER INFORMATION PLACEHOLDER
+              // WEATHER INFORMATION
               const WeatherCard(),
-              
+
               const SizedBox(height: 20),
 
-              // HYDRATION TIP (dinamis, berganti harian)
+              // HYDRATION TIP
               const SizedBox(
                 width: double.infinity,
                 child: HydrationTipCard(),
@@ -448,7 +488,7 @@ Row(
         child: Column(
           children: [
             const Icon(
-              Icons.water_drop_rounded, 
+              Icons.water_drop_rounded,
               size: 25,
               color: AppColors.primary,
             ),

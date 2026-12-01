@@ -870,7 +870,7 @@ Widget _buildConsumptionRecords(List<WaterIntake> records) {
                       size: 20,
                     ),
                     onPressed: () {
-                      _showEditDialog(context, record);
+                      _showEditDialog(record);
                     },
                   ),
 
@@ -882,11 +882,9 @@ Widget _buildConsumptionRecords(List<WaterIntake> records) {
                       size: 20,
                     ),
                     onPressed: () {
-                      _showDeleteConfirmation(
-                      context,
-                      record.id,
-                    );
-                  },
+                      _showDeleteConfirmation(record.id);
+                    },
+                  
                 ),
               ],
             ),
@@ -901,75 +899,124 @@ Widget _buildConsumptionRecords(List<WaterIntake> records) {
 }
 
 
-  void _showEditDialog(
-    BuildContext context,
-    WaterIntake record,
-  ) {
-    final controller = TextEditingController(
-      text: record.amountMl.toString(),
-    );
+  
+Future<void> _showEditDialog(WaterIntake record) async {
+  final controller = TextEditingController(
+    text: record.amountMl.toString(),
+  );
 
-    showDialog(
+  try {
+    await showDialog<void>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Edit Water Record'),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Water amount',
-              suffixText: 'ml',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                controller.dispose();
-              },
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final amount = int.tryParse(controller.text);
+        bool isSaving = false;
 
-                if (amount == null || amount <= 0) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Please enter a valid amount.'),
-                    ),
-                  );
-                  return;
-                }
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              title: const Text('Edit Water Record'),
+              content: TextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Water amount',
+                  suffixText: 'ml',
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSaving
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          final amount =
+                              int.tryParse(controller.text);
 
-                context.read<WaterProvider>().updateWater(
-                      record.id,
-                      amount,
-                    );
+                          if (amount == null || amount <= 0) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Please enter a valid amount.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
 
-                Navigator.pop(dialogContext);
-                controller.dispose();
+                          setDialogState(() {
+                            isSaving = true;
+                          });
 
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Record updated successfully!'),
-                  ),
-                );
-              },
-              child: const Text('Save'),
-            ),
-          ],
+                          final waterProvider =
+                              context.read<WaterProvider>();
+
+                          try {
+                            await waterProvider.updateWater(
+                              record.id,
+                              amount,
+                            );
+
+                            if (!mounted) return;
+
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Record updated successfully!',
+                                ),
+                              ),
+                            );
+                          } catch (e) {
+                            if (!mounted) return;
+
+                            if (dialogContext.mounted) {
+                              setDialogState(() {
+                                isSaving = false;
+                              });
+                            }
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Failed to update record: $e',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  child: isSaving
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text('Save'),
+                ),
+              ],
+            );
+          },
         );
       },
     );
+  } finally {
+    controller.dispose();
   }
+}
 
-  void _showDeleteConfirmation(
-    BuildContext context,
-    String recordId,
-  ) {
-    showDialog(
+
+  Future<void> _showDeleteConfirmation(String recordId) async {
+    final waterProvider = context.read<WaterProvider>();
+    final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
@@ -980,14 +1027,13 @@ Widget _buildConsumptionRecords(List<WaterIntake> records) {
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(dialogContext);
+                Navigator.pop(dialogContext, false);
               },
               child: const Text('Cancel'),
             ),
             TextButton(
               onPressed: () {
-                context.read<WaterProvider>().removeWater(recordId);
-                Navigator.pop(dialogContext);
+                Navigator.pop(dialogContext, true);
               },
               child: const Text(
                 'Delete',
@@ -998,5 +1044,27 @@ Widget _buildConsumptionRecords(List<WaterIntake> records) {
         );
       },
     );
+
+    if (shouldDelete != true) return;
+
+    try {
+      await waterProvider.removeWater(recordId);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Record deleted successfully!'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to delete record: $e'),
+        ),
+        );
+    }
   }
 }
