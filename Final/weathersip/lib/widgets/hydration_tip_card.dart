@@ -22,11 +22,22 @@ class _HydrationTipCardState extends State<HydrationTipCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFFD8F1EC),
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(_index),
+      tween: Tween<double>(begin: 0.97, end: 1.0),
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutBack,
+      builder: (context, scale, child) {
+        return Transform.scale(
+          scale: scale,
+          child: child,
+        );
+      },
+      child: Material(
+        color: AppColors.secondary,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+        borderRadius: BorderRadius.circular(22),
         onTap: _next,
         child: Padding(
           padding: const EdgeInsets.all(18),
@@ -52,16 +63,12 @@ class _HydrationTipCardState extends State<HydrationTipCard> {
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             '💧 Hydration Tip',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: AppColors.darkText,
+                            style: Theme.of(context).textTheme.titleMedium,
                             ),
                           ),
-                        ),
                         Text(
                           '${_index + 1}/${hydrationTips.length}',
                           style: const TextStyle(
@@ -73,23 +80,46 @@ class _HydrationTipCardState extends State<HydrationTipCard> {
                     ),
                     const SizedBox(height: 8),
                     AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
+                      duration: const Duration(milliseconds: 450),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) {
+                        final slideAnimation = Tween<Offset>(
+                          begin: const Offset(0, 0.2),
+                          end: Offset.zero,
+                        ).animate(animation);
+
+                        final scaleAnimation = Tween<double>(
+                          begin: 0.96,
+                          end: 1.0,
+                        ).animate(animation);
+
+                        return FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: slideAnimation,
+                            child: ScaleTransition(
+                              scale: scaleAnimation,
+                              child: child,
+                            ),
+                          ),
+                        );
+                      },
                       child: Text(
                         hydrationTips[_index],
                         key: ValueKey(_index),
-                        style: const TextStyle(
-                          fontSize: 13,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: AppColors.darkText,
                           height: 1.5,
                         ),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Ketuk untuk tip berikutnya',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.grey,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -98,6 +128,7 @@ class _HydrationTipCardState extends State<HydrationTipCard> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

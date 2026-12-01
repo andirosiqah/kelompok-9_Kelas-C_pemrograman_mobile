@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../widgets/hydration_tip_card.dart';
 import '../widgets/weather_card.dart';
+import '../widgets/weathersip_logo.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -151,43 +152,38 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
 
-              // HEADER
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _getDate(),
-                        style: const TextStyle(
-                          color: AppColors.grey,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _getGreeting(),
-                        style: const TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.darkText,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Stay hydrated and healthy!',
-                        style: TextStyle(
-                          color: AppColors.grey,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ),
+              
+// HEADER
+Row(
+  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  crossAxisAlignment: CrossAxisAlignment.center,
+  children: [
+    Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _getDate(),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _getGreeting(),
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Stay hydrated and healthy!',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(width: 12),
+    const WeatherSipLogo(size: 58),
+  ],
+),
 
-                 
-                ],
-              ),
 
               const SizedBox(height: 28),
 
@@ -207,12 +203,10 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'Daily Water Intake',
-                          style: TextStyle(
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         Icon(
@@ -231,19 +225,17 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                       children: [
                         Text(
                           '$consumedMl',
-                          style: const TextStyle(
+                          style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                             color: Colors.white,
                             fontSize: 36,
-                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 7),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 7),
                           child: Text(
                             ' ml',
-                            style: TextStyle(
+                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                               color: Colors.white70,
-                              fontSize: 16,
                             ),
                           ),
                         ),
@@ -252,9 +244,8 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                           padding: const EdgeInsets.only(bottom: 7),
                           child: Text(
                             'Goal: $dailyGoalMl ml',
-                            style: const TextStyle(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: Colors.white70,
-                              fontSize: 13,
                             ),
                           ),
                         ),
@@ -317,16 +308,14 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                       children: [
                         Text(
                           '${(progress * 100).toStringAsFixed(1)}% completed',
-                          style: const TextStyle(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Colors.white,
-                            fontSize: 12,
                           ),
                         ),
                         Text(
                           '$remaining ml to go',
-                          style: const TextStyle(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Colors.white,
-                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -349,9 +338,12 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                           padding: EdgeInsets.zero,
                         ),
                         icon: const Icon(Icons.edit, size: 16),
-                        label: const Text(
+                        label: Text(
                           'Edit Goal',
-                          style: TextStyle(fontSize: 12),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:  Colors.white,
+                            fontWeight: FontWeight.w600, 
+                            ),
                         ),
                       ),
                     ),
@@ -361,22 +353,19 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                     const SizedBox(height: 12),
 
                     // ADD WATER SECTION
-                    const Text(
+                    Text(
                       'Add Your Water Intake',
-                      style: TextStyle(
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
                       ),
                     ),
 
                     const SizedBox(height: 5),
 
-                    const Text(
+                    Text(
                       'How much water did you drink?',
-                      style: TextStyle(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Colors.white70,
-                        fontSize: 12,
                       ),
                     ),
 
@@ -412,7 +401,7 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
                             vertical: 13,
                           ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(16),
                           ),
                         ),
                       ),
@@ -461,13 +450,15 @@ Future<void> _showCustomAmountDialog(BuildContext context) async {
             const Icon(
               Icons.water_drop_rounded, 
               size: 25,
+              color: AppColors.primary,
             ),
             const SizedBox(height: 8),
             Text(
               '$amount ml',
-              style: const TextStyle(
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: AppColors.primary,
+                fontSize: 14,
                 fontWeight: FontWeight.bold,
-                fontSize: 13,
               ),
             ),
           ],

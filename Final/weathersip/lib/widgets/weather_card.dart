@@ -26,7 +26,10 @@ class WeatherCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.06),
+        ),
       ),
       child: switch (provider.status) {
         WeatherStatus.loading => const Center(
@@ -76,22 +79,17 @@ class WeatherCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Cuaca Hari Ini · Makassar',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: AppColors.darkText,
+                    style: Theme.of(context).textTheme.titleMedium,
                     ),
-                  ),
                   const SizedBox(height: 5),
                   Text(
                     '${w.temperature.toStringAsFixed(1)}°C · '
                     '${w.description} · Kelembapan ${w.humidity}%'
                     '${w.uvIndex != null ? ' · UV ${w.uvIndex!.toStringAsFixed(0)}' : ''}',
-                    style: const TextStyle(
-                      color: AppColors.grey,
-                      fontSize: 12,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      height: 1.5, 
                     ),
                   ),
                 ],
@@ -102,8 +100,7 @@ class WeatherCard extends StatelessWidget {
         const SizedBox(height: 14),
         Text(
           provider.hydrationTip,
-          style: const TextStyle(
-            fontSize: 13,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: AppColors.darkText,
             height: 1.5,
           ),
@@ -133,7 +130,13 @@ class WeatherCard extends StatelessWidget {
                   ),
                 );
               },
-              child: const Text('Terapkan'),
+              child: Text(
+                'Terapkan',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w600,
+                  ),
+                ),
             ),
           ],
         ),

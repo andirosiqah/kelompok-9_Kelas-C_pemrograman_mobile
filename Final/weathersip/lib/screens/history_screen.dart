@@ -214,6 +214,7 @@ List<double> _getChartValues(List<WaterIntake> records) {
   return values;
 }
 
+
 Widget _buildSummaryItem({
   required String title,
   required int amount,
@@ -223,54 +224,66 @@ Widget _buildSummaryItem({
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
       color: AppColors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(
+        color: AppColors.primary.withValues(alpha: 0.06),
+      ),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(
-              icon,
-              color: AppColors.primary,
-              size: 20,
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(
+                icon,
+                color: AppColors.primary,
+                size: 20,
+              ),
             ),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppColors.grey,
-                fontWeight: FontWeight.w500,
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontSize: 14,
+                ),
               ),
             ),
           ],
         ),
 
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
 
-        Text(
-          '$amount ml',
-          style: const TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.bold,
-            color: AppColors.darkText,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            '$amount ml',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
 
         const SizedBox(height: 5),
 
-        const Text(
+        Text(
           'Water consumption',
-          style: TextStyle(
-            fontSize: 11,
-            color: AppColors.grey,
-          ),
+          style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
     ),
   );
 }
+
 
 Widget _buildChart(List<WaterIntake> records) {
   final values = _getChartValues(records);
@@ -354,6 +367,13 @@ if (values.every((value) => value == 0)) {
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
+          horizontalInterval: 500,
+          getDrawingHorizontalLine: (value) {
+            return FlLine(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              strokeWidth: 1,
+            );
+          },
         ),
         borderData: FlBorderData(show: false),
         barTouchData: BarTouchData(
@@ -378,10 +398,18 @@ if (values.every((value) => value == 0)) {
           rightTitles: const AxisTitles(
             sideTitles: SideTitles(showTitles: false),
           ),
-          leftTitles: const AxisTitles(
+          leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 40,
+              reservedSize: 42,
+              getTitlesWidget: (value, meta) {
+                return Text(
+                  value.toInt().toString(),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontSize: 10,
+                  ),
+                );
+              },
             ),
           ),
           bottomTitles: AxisTitles(
@@ -422,11 +450,11 @@ if (values.every((value) => value == 0)) {
                 BarChartRodData(
                   toY: values[index],
                   width: _selectedFilter == HistoryFilter.day
-                      ? 8
-                      : 14,
+                    ? 8
+                    : 14,
                   color: AppColors.primary,
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(5),
+                    top: Radius.circular(8),
                   ),
                 ),
               ],
@@ -462,47 +490,91 @@ if (values.every((value) => value == 0)) {
                 padding: const EdgeInsets.all(20),
                 children: [
                  // PERIOD SELECTOR
-Row(
-  children: [
-    _buildFilterButton('DAY', HistoryFilter.day),
-    const SizedBox(width: 12),
-    _buildFilterButton('WEEK', HistoryFilter.week),
-    const SizedBox(width: 12),
-    _buildFilterButton('MONTH', HistoryFilter.month),
-  ],
+// PERIOD SELECTOR
+Container(
+  padding: const EdgeInsets.all(5),
+  decoration: BoxDecoration(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(18),
+    border: Border.all(
+      color: AppColors.primary.withValues(alpha: 0.06),
+    ),
+  ),
+  child: Row(
+    children: [
+      _buildFilterButton('DAY', HistoryFilter.day),
+      _buildFilterButton('WEEK', HistoryFilter.week),
+      _buildFilterButton('MONTH', HistoryFilter.month),
+    ],
+  ),
 ),
 
 const SizedBox(height: 12),
 
-// DATE NAVIGATION
-Row(
-  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-  children: [
-    IconButton(
-      onPressed: () => _changePeriod(-1),
-      icon: const Icon(Icons.arrow_left, size: 32),
-    ),
 
-    Expanded(
-      child: Text(
-        _periodLabel,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w500,
-          color: AppColors.darkText,
+ // DATE NAVIGATION
+Container(
+  padding: const EdgeInsets.symmetric(
+    horizontal: 10,
+    vertical: 8,
+  ),
+  decoration: BoxDecoration(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(18),
+    border: Border.all(
+      color: AppColors.primary.withValues(alpha: 0.06),
+    ),
+  ),
+  child: Row(
+    children: [
+      IconButton(
+        onPressed: () => _changePeriod(-1),
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.background,
+          foregroundColor: AppColors.primary,
+          shape: const CircleBorder(),
+        ),
+        icon: const Icon(Icons.chevron_left_rounded),
+      ),
+
+      Expanded(
+        child: Column(
+          children: [
+            Text(
+              _periodLabel,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              switch (_selectedFilter) {
+                HistoryFilter.day => 'Daily Overview',
+                HistoryFilter.week => 'Weekly Overview',
+                HistoryFilter.month => 'Monthly Overview',
+              },
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ),
       ),
-    ),
 
-    IconButton(
-      onPressed: _isCurrentPeriod
-          ? null
-          : () => _changePeriod(1),
-      icon: const Icon(Icons.arrow_right, size: 32),
-    ),
-  ],
+      IconButton(
+        onPressed: _isCurrentPeriod
+            ? null
+            : () => _changePeriod(1),
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.background,
+          foregroundColor: AppColors.primary,
+          disabledBackgroundColor: Colors.grey.shade100,
+          disabledForegroundColor: AppColors.grey,
+          shape: const CircleBorder(),
+        ),
+        icon: const Icon(Icons.chevron_right_rounded),
+      ),
+    ],
+  ),
 ),
+
 
 const SizedBox(height: 22),
 
@@ -548,48 +620,46 @@ _buildConsumptionRecords(records),
   }
 
   Widget _buildFilterButton(
-    String label,
-    HistoryFilter filter,
-  ) {
-    final isSelected = _selectedFilter == filter;
+  String label,
+  HistoryFilter filter,
+) {
+  final isSelected = _selectedFilter == filter;
 
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _selectedFilter = filter;
-            _selectedDate = DateTime.now();
-          });
-        },
-        child: Container(
-          padding: const EdgeInsets.only(bottom: 8),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: isSelected
-                ? AppColors.darkText
-                : Colors.transparent,
-                width: 2,
-                ),
-            ),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: isSelected
-                  ? AppColors.darkText
-                  : AppColors.grey,
-              fontWeight: isSelected
-              ? FontWeight.bold
-              : FontWeight.normal,
-              fontSize: 16,
-            ),
+  return Expanded(
+    child: GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedFilter = filter;
+          _selectedDate = DateTime.now();
+        });
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeInOut,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primary
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: isSelected
+                ? Colors.white
+                : AppColors.grey,
+            fontWeight: isSelected
+                ? FontWeight.bold
+                : FontWeight.w500,
+            fontSize: 13,
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildEmptyState() {
     return Center(
@@ -683,15 +753,34 @@ Widget _buildConsumptionRecords(List<WaterIntake> records) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text(
-        'Consumption Records',
-        style: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: AppColors.darkText,
-        ),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Consumption Records',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 11,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.secondary,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '${records.length} records',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
-      const SizedBox(height: 14),
+      const SizedBox(height: 12),
 
       ...sortedDates.map((dateKey) {
         final dateRecords = groupedRecords[dateKey]!;
@@ -701,59 +790,108 @@ Widget _buildConsumptionRecords(List<WaterIntake> records) {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text(
-                '${date.day}/${date.month}/${date.year}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.darkText,
-                ),
+              padding: const EdgeInsets.only(
+                top: 14,
+                bottom: 10,
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_today_rounded,
+                    size: 15,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _formatDate(date),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
 
             ...dateRecords.map((record) {
-              return Card(
-                color: AppColors.white,
+              
+              return Container(
                 margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  leading: Icon(
-                    Icons.water_drop,
-                    color: AppColors.primary,
-                  ),
-                  title: Text(
-                    '${record.amountMl} ml',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.06),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.water_drop_rounded,
+                      color: AppColors.primary,
+                      size: 23,
                     ),
                   ),
-                  subtitle: Text(
-                    _formatTime(record.timestamp),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () {
-                          _showEditDialog(context, record);
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.delete_outline,
-                          color: Colors.red,
+
+                  const SizedBox(width: 12),
+
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${record.amountMl} ml',
+                            style: Theme.of(context).textTheme.titleMedium,
                         ),
-                        onPressed: () {
-                          _showDeleteConfirmation(
-                            context,
-                            record.id,
-                          );
-                        },
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          _formatTime(record.timestamp),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
+
+                  IconButton(
+                    tooltip: 'Edit record',
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                    onPressed: () {
+                      _showEditDialog(context, record);
+                    },
+                  ),
+
+                  IconButton(
+                    tooltip: 'Delete record',
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: Colors.redAccent,
+                      size: 20,
+                    ),
+                    onPressed: () {
+                      _showDeleteConfirmation(
+                      context,
+                      record.id,
+                    );
+                  },
                 ),
-              );
+              ],
+            ),
+          );
+
             }),
           ],
         );
