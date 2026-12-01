@@ -28,13 +28,15 @@ class FriendsService {
   // SEARCH USERS BY USERNAME
   // =====================================
 
+  
   Stream<List<Map<String, dynamic>>> searchUsers(
     String keyword,
   ) {
     final query = keyword.trim().toLowerCase();
 
     if (query.isEmpty) {
-      return Stream.value([]);
+      return Stream<List<Map<String, dynamic>>>.value([])
+          .asBroadcastStream();
     }
 
     return _db
@@ -45,12 +47,14 @@ class FriendsService {
         .limit(20)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs
-          .map((doc) => doc.data())
-          .where((user) => user['uid'] != _myUid)
-          .toList();
-    });
+          return snapshot.docs
+              .map((doc) => doc.data())
+              .where((user) => user['uid'] != _myUid)
+              .toList();
+        })
+        .asBroadcastStream();
   }
+
 
   // =====================================
   // CHECK FOLLOW STATUS

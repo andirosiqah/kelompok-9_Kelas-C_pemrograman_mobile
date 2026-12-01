@@ -81,7 +81,8 @@ class UserService {
     return UserModel.fromMap(snapshot.data()!);
   }
 
-  // Memperbarui username pada ketiga koleksi secara bersamaan.
+  
+  // Memperbarui username pada ketiga koleksi.
   Future<void> updateUsername({
     required String uid,
     required String newUsername,
@@ -101,46 +102,44 @@ class UserService {
     final userRef = _db.collection('users').doc(uid);
     final publicProfileRef =
         _db.collection('publicProfiles').doc(uid);
+    final newUsernameRef =
+        _db.collection('usernames').doc(normalizedUsername);
 
     await _db.runTransaction((transaction) async {
-      // Baca profil terlebih dahulu.
+      // Baca semua dokumen terlebih dahulu.
       final userSnapshot = await transaction.get(userRef);
+      final publicSnapshot =
+          await transaction.get(publicProfileRef);
+      final newUsernameSnapshot =
+          await transaction.get(newUsernameRef);
 
       if (!userSnapshot.exists || userSnapshot.data() == null) {
         throw Exception('Profil pengguna tidak ditemukan.');
       }
 
+      final userData = userSnapshot.data()!;
+
       final oldUsername =
-          userSnapshot.data()!['username']?.toString().trim() ?? '';
+          userData['username']?.toString().trim() ?? '';
 
       final oldNormalizedUsername = oldUsername.toLowerCase();
 
-      // Tidak ada perubahan jika username sama.
       if (oldNormalizedUsername == normalizedUsername) {
         return;
       }
-
-      final newUsernameRef =
-          _db.collection('usernames').doc(normalizedUsername);
-
-      final oldUsernameRef =
-          _db.collection('usernames').doc(oldNormalizedUsername);
-
-      // Baca indeks username baru.
-      final newUsernameSnapshot =
-          await transaction.get(newUsernameRef);
 
       if (newUsernameSnapshot.exists) {
         throw const UsernameAlreadyTakenException();
       }
 
-      // Baca indeks username lama.
-      final oldUsernameSnapshot =
+      final oldUsernameRef =
           oldNormalizedUsername.isEmpty
               ? null
-              : await transaction.get(oldUsernameRef);
+              : _db.collection('usernames').doc(oldNormalizedUsername);
 
-      // Semua pembacaan sudah dilakukan sebelum penulisan.
+      final oldUsernameSnapshot = oldUsernameRef == null
+          ? null
+          : await transaction.get(oldUsernameRef);
 
       // Perbarui profil privat.
       transaction.update(userRef, {
@@ -148,14 +147,25 @@ class UserService {
         'usernameLower': normalizedUsername,
       });
 
-      // Perbarui profil publik agar pencarian teman tetap sinkron.
-      transaction.update(publicProfileRef, {
-        'username': cleanUsername,
-        'usernameLower': normalizedUsername,
-      });
+      // Buat atau perbarui profil publik.
+      if (publicSnapshot.exists) {
+        transaction.update(publicProfileRef, {
+          'username': cleanUsername,
+          'usernameLower': normalizedUsername,
+        });
+      } else {
+        transaction.set(publicProfileRef, {
+          'uid': uid,
+          'name': userData['name'] ?? '',
+          'username': cleanUsername,
+          'usernameLower': normalizedUsername,
+          'dailyGoalMl': userData['dailyGoalMl'] ?? 2000,
+        });
+      }
 
       // Hapus indeks username lama jika tersedia.
-      if (oldUsernameSnapshot != null &&
+      if (oldUsernameRef != null &&
+          oldUsernameSnapshot != null &&
           oldUsernameSnapshot.exists) {
         transaction.delete(oldUsernameRef);
       }
@@ -169,6 +179,9 @@ class UserService {
     });
   }
 
+
+  // Memperbarui informasi profil selain username.
+  
   // Memperbarui informasi profil selain username.
   Future<void> updateProfile({
     required String uid,
@@ -180,18 +193,39 @@ class UserService {
       );
     }
 
-    await _db.collection('users').doc(uid).set(
-      data,
-      SetOptions(merge: true),
-    );
+    final userRef = _db.collection('users').doc(uid);
+    final publicProfileRef =
+        _db.collection('publicProfiles').doc(uid);
 
-    // Sinkronkan nama pada profil publik jika nama berubah.
-    if (data.containsKey('name')) {
-      await _db.collection('publicProfiles').doc(uid).update({
-        'name': data['name'],
-      });
-    }
+    await _db.runTransaction((transaction) async {
+      final publicSnapshot =
+          await transaction.get(publicProfileRef);
+
+      transaction.set(
+        userRef,
+        data,
+        SetOptions(merge: true),
+      );
+
+      if (publicSnapshot.exists) {
+        transaction.update(publicProfileRef, {
+          if (data.containsKey('name')) 'name': data['name'],
+          if (data.containsKey('dailyGoalMl'))
+            'dailyGoalMl': data['dailyGoalMl'],
+        });
+      } else {
+        // Buat profil publik untuk akun lama.
+        transaction.set(publicProfileRef, {
+          'uid': uid,
+          'name': data['name'] ?? '',
+          'username': '',
+          'usernameLower': '',
+          'dailyGoalMl': data['dailyGoalMl'] ?? 2000,
+        });
+      }
+    });
   }
+
 
   // Mengubah target konsumsi air harian.
   Future<void> updateDailyGoal({

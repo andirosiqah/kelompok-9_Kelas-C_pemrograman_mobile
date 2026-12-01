@@ -473,42 +473,96 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 10),
 
             // Profile Header
-            const Center(
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 45,
-                    backgroundColor: AppColors.background,
-                    child: Icon(
-                      Icons.person_rounded,
-                      size: 50,
-                      color: AppColors.primary,
-                    ),
+            
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 22,
+                vertical: 26,
+              ),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                colors: [
+                AppColors.primary,
+                AppColors.accentBlue,
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.7),
+                    width: 2,
                   ),
-
-                  SizedBox(height: 12),
-
+                ),
+                child: const CircleAvatar(
+                  radius: 43,
+                  backgroundColor: Colors.white,
+                child: Icon(
+                  Icons.person_rounded,
+                  size: 48,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              _profileData['Name'] ?? 'User',
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              '@${_profileData['Username'] ?? ''}',
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+            ),
+            const SizedBox(height: 15),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 7,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(20),
+              ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.water_drop_rounded,
+                  color: Colors.white,
+                  size: 15,
+                ),
+                SizedBox(width: 6),
                   Text(
-                    'My Account',
+                    'My WeatherSip Account',
                     style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.darkText,
-                    ),
-                  ),
-
-                  SizedBox(height: 4),
-
-                  Text(
-                    'Manage your personal information.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.grey,
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+
 
             const SizedBox(height: 30),
 
@@ -662,114 +716,118 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // ==========================================
-  // PROFILE ITEM WIDGET
-  // ==========================================
+  
+Widget _buildProfileItem({
+  required IconData icon,
+  required String field,
+}) {
+  final bool isVisible = _visibleFields.contains(field);
 
-  Widget _buildProfileItem({
-    required IconData icon,
-    required String field,
-  }) {
-    final bool isVisible = _visibleFields.contains(field);
+  String displayValue = _profileData[field] ?? '';
 
-    String displayValue = _profileData[field] ?? '';
-
-    if (isVisible) {
-      if (displayValue.isEmpty) {
-        displayValue = 'Not set';
-      } else if (field == 'Username') {
-        displayValue = '@$displayValue';
-      } else if (field == 'Age') {
-        displayValue = '$displayValue years old';
-      } else if (field == 'Weight') {
-        displayValue = '$displayValue kg';
-      }
-    } else {
-      displayValue = '••••••••';
+  if (isVisible) {
+    if (displayValue.isEmpty) {
+      displayValue = 'Not set';
+    } else if (field == 'Username') {
+      displayValue = '@$displayValue';
+    } else if (field == 'Age') {
+      displayValue = '$displayValue years old';
+    } else if (field == 'Weight') {
+      displayValue = '$displayValue kg';
     }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 12,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.grey.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            color: AppColors.primary,
-            size: 22,
-          ),
-
-          const SizedBox(width: 14),
-
-          Expanded(
-            child: InkWell(
-              onTap: () => _toggleVisibility(field),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    field,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: AppColors.grey,
-                    ),
-                  ),
-
-                  const SizedBox(height: 5),
-
-                  Text(
-                    displayValue,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.darkText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          IconButton(
-            tooltip: isVisible
-                ? 'Hide information'
-                : 'Show information',
-            onPressed: () => _toggleVisibility(field),
-            icon: Icon(
-              isVisible
-                  ? Icons.visibility_off
-                  : Icons.visibility,
-              color: AppColors.grey,
-              size: 20,
-            ),
-          ),
-
-          IconButton(
-            tooltip: 'Edit $field',
-            onPressed: _isLoadingProfile
-                ? null
-                : () => _editProfile(field),
-            icon: const Icon(
-              Icons.edit_outlined,
-              color: AppColors.primary,
-              size: 20,
-            ),
-          ),
-        ],
-      ),
-    );
+  } else {
+    displayValue = '••••••••';
   }
 
-  // ==========================================
-  // MENU ITEM WIDGET
-  // ==========================================
+  return Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.symmetric(
+      horizontal: 14,
+      vertical: 14,
+    ),
+    decoration: BoxDecoration(
+      color: AppColors.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(
+        color: AppColors.primary.withValues(alpha: 0.07),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.primary.withValues(alpha: 0.035),
+          blurRadius: 10,
+          offset: const Offset(0, 3),
+        ),
+      ],
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: AppColors.secondary,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(
+            icon,
+            color: AppColors.primary,
+            size: 21,
+          ),
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: InkWell(
+            onTap: () => _toggleVisibility(field),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  field,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.grey,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  displayValue,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.darkText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: isVisible ? 'Hide information' : 'Show information',
+          onPressed: () => _toggleVisibility(field),
+          icon: Icon(
+            isVisible
+                ? Icons.visibility_off_outlined
+                : Icons.visibility_outlined,
+            color: AppColors.grey,
+            size: 19,
+          ),
+        ),
+        IconButton(
+          tooltip: 'Edit $field',
+          onPressed: _isLoadingProfile
+          ? null
+          : () => _editProfile(field),
+          icon: const Icon(
+            Icons.edit_outlined,
+            color: AppColors.primary,
+            size: 19,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 
   Widget _buildMenuItem({
     required IconData icon,
