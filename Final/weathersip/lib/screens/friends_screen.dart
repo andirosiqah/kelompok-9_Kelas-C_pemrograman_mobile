@@ -275,7 +275,29 @@ class _FriendsScreenState extends State<FriendsScreen> {
       ),
     );
   }
+  Future<void> _nudgeFriend(Map<String, dynamic> friend) async {
+  final uid = friend['uid'] as String;
 
+  void toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  try {
+    final last = await _service.lastNudgeAt(uid);
+    if (last != null) {
+      final wait = const Duration(hours: 1) - DateTime.now().difference(last);
+      if (wait > Duration.zero) {
+        toast('Please wait ${wait.inMinutes + 1} more minutes to remind again.');
+        return;
+      }
+    }
+    await _service.nudgeFriend(uid);
+    toast('Reminder sent 💧');
+  } catch (e) {
+    toast('Failed to send reminder: $e');
+  }
+}
   Widget _buildFriendTrailing(Map<String, dynamic> friend) {
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -307,15 +329,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     ElevatedButton(
                       onPressed: () {
                         Navigator.pop(dialogContext);
-
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Reminder UI is ready. '
-                              'Notification delivery requires FCM integration.',
-                            ),
-                          ),
-                        );
+                       _nudgeFriend(friend);
                       },
                       child: const Text('OK'),
                     ),

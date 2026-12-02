@@ -16,10 +16,9 @@ import { getMessaging } from 'firebase-admin/messaging';
 
 const mode = process.argv[2];
 const dry = process.argv.includes('--dry');
+if (!['heat', 'evening', 'nudge'].includes(mode)) {
+  console.error('Pemakaian: node send.mjs <heat|evening|nudge> [--dry]');
 
-if (!['heat', 'evening'].includes(mode)) {
-  console.error('Pemakaian: node send.mjs <heat|evening> [--dry]');
-  process.exit(1);
 }
 
 // --- Firebase Admin ---------------------------------------------------------
@@ -102,8 +101,34 @@ async function send(uid, token, title, body) {
     return false;
   }
 }
-
+async function sendNudges() {
+  const pending = await db.collection('nudges').where('status', '==', 'pending').get();
+  console.log(`${pending.size} colekan menunggu`);
+  for (const doc of pending.docs) {
+    const { fromUid, toUid } = doc.data();
+    const [fromProfile, toUser] = await Promise.all([
+      db.collection('publicProfiles').doc(fromUid).get(),
+      db.collection('users').doc(toUid).get(),
+    ]);
+    const token = toUser.data()?.fcmToken;
+    if (!token) {
+      if (!dry) await doc.ref.update({ status: 'no_token' });
+      continue;
+    }
+    const p = fromProfile.data() ?? {};
+    const who = p.name || p.username || 'Temanmu';
+    const ok = await send(toUid, token, `${who} mencolekmu 💧`,
+      'Sudah minum belum? Yuk isi air putihmu sekarang.');
+    if (!dry) {
+      await doc.ref.update({
+        status: ok ? 'sent' : 'failed',
+        processedAt: FieldValue.serverTimestamp(),
+      });
+    }
+  }
+}
 async function main() {
+  if (mode === 'nudge') { await sendNudges(); return; }
   const users = await db.collection('users').get();
   const targets = users.docs.filter((d) => d.data().fcmToken);
   console.log(`${targets.length} user punya token FCM (mode: ${mode})`);

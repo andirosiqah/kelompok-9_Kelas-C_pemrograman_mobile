@@ -143,6 +143,20 @@ class FriendsService {
 
     await batch.commit();
   }
+  Future<void> nudgeFriend(String friendUid) async {
+  final myUid = _myUid;
+  await _db.collection('nudges').doc('${myUid}_$friendUid').set({
+    'fromUid': myUid,
+    'toUid': friendUid,
+    'status': 'pending',
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+}
+
+Future<DateTime?> lastNudgeAt(String friendUid) async {
+  final doc = await _db.collection('nudges').doc('${_myUid}_$friendUid').get();
+  return (doc.data()?['createdAt'] as Timestamp?)?.toDate();
+}
 
   // =====================================
   // UNFOLLOW USER
