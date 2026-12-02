@@ -7,6 +7,7 @@ on:
   schedule:
     - cron: '0 4 * * *'   # 12:00 WITA -> cek cuaca panas
     - cron: '0 9 * * *'   # 17:00 WITA -> pengingat target belum tercapai
+    - cron: '*/5 * * * *'
   workflow_dispatch:       # tombol "Run workflow" untuk uji manual
     inputs:
       mode:
@@ -14,9 +15,9 @@ on:
         required: true
         default: 'evening'
         type: choice
-        options:
-          - heat
-          - evening
+        options: [heat, evening, nudge]
+          
+          
       dry:
         description: 'Dry run (tidak mengirim)'
         required: true
@@ -54,8 +55,11 @@ jobs:
           elif [ "${{ github.event.schedule }}" = "0 4 * * *" ]; then
             echo "mode=heat" >> "$GITHUB_OUTPUT"
             echo "flag=" >> "$GITHUB_OUTPUT"
-          else
+          elif [ "${{ github.event.schedule }}" = "0 9 * * *" ]; then
             echo "mode=evening" >> "$GITHUB_OUTPUT"
+            echo "flag=" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=nudge" >> "$GITHUB_OUTPUT"
             echo "flag=" >> "$GITHUB_OUTPUT"
           fi
 
